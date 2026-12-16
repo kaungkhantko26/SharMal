@@ -60,15 +60,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify Vercel deployment access
         run: node scripts/check-vercel-access.mjs
-      # Backend first, so the website never runs ahead of its API.
+      # Deploy verified targets only. Frontend changes remain compatible with the current API.
       - name: Deploy backend
-        if: env.VERCEL_TOKEN != ''
+        if: env.DEPLOY_BACKEND == 'true'
         working-directory: backend
         env:
           VERCEL_PROJECT_ID: prj_pImFJzRQhzvIYRtd5W6obtcjtjms
         run: npx --yes vercel@latest deploy --prod --yes
       - name: Deploy frontend
-        if: env.VERCEL_TOKEN != ''
+        if: env.DEPLOY_FRONTEND == 'true'
         working-directory: frontend
         env:
           VERCEL_PROJECT_ID: prj_OmYpjl8WgHpy9VWH27uNFOteV0uQ
