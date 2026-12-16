@@ -54,11 +54,13 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: production
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: team_7k63z45cBZKIL3VnvKuTj7b7
     steps:
       - uses: actions/checkout@v4
       - name: Verify Vercel deployment access
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_BACKEND_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN }}
         run: node scripts/check-vercel-access.mjs
       # Deploy verified targets only. Frontend changes remain compatible with the current API.
       - name: Deploy backend
@@ -66,10 +68,14 @@ jobs:
         working-directory: backend
         env:
           VERCEL_PROJECT_ID: prj_pImFJzRQhzvIYRtd5W6obtcjtjms
+          VERCEL_ORG_ID: ${{ env.BACKEND_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN || secrets.VERCEL_TOKEN }}
         run: npx --yes vercel@latest deploy --prod --yes
       - name: Deploy frontend
         if: env.DEPLOY_FRONTEND == 'true'
         working-directory: frontend
         env:
           VERCEL_PROJECT_ID: prj_OmYpjl8WgHpy9VWH27uNFOteV0uQ
+          VERCEL_ORG_ID: ${{ env.FRONTEND_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: npx --yes vercel@latest deploy --prod --yes
