@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { listingPath } from "./paths";
 import { Welcome, Language } from "./screens/Onboarding";
 import { Explore, Filters, Townships, TownshipListings } from "./screens/Browse";
@@ -15,7 +15,7 @@ import { AgentProfile, BecomeAgent } from "./screens/Agents";
 import { Assistant } from "./screens/Assistant";
 import { Pricing } from "./screens/Pricing";
 import { Nearby } from "./screens/Nearby";
-import { store } from "./i18n";
+import { Seo } from "./seo";
 
 // Links shared before the address changed, like /listings/5/map, still work.
 function OldListingLink() {
@@ -47,14 +47,10 @@ export default function App() {
   }, [location]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // First visit starts at the welcome screen.
-  if (pathname === "/" && !store.get("sharmal.onboarded")) {
-    return <Navigate to="/welcome" replace />;
-  }
-
   // The key replays the enter animation on every page change.
   return (
     <>
+    <Seo />
     <div className="route-view" key={pathname}>
     <Routes location={shown}>
       <Route path="/welcome" element={<Welcome />} />
@@ -85,10 +81,10 @@ export default function App() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<main className="screen"><h1>Page not found</h1><p>This address is unavailable.</p><Link to="/explore">Explore housing</Link></main>} />
     </Routes>
     </div>
-    {pathname !== "/welcome" && pathname !== "/language" && <Assistant />}
+    {typeof window !== "undefined" && pathname !== "/welcome" && pathname !== "/language" && <Assistant />}
     </>
   );
 }

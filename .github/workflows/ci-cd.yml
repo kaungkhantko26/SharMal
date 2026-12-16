@@ -44,6 +44,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: node scripts/check-seo.mjs
 
   deploy:
     name: Deploy to Vercel

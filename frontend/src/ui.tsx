@@ -170,7 +170,7 @@ export function Picture({ src, alt = "", height, offset = -93 }: {
   return (
     <div className="picture" style={style}>
       {src
-        ? <img className="photo" src={src} alt={alt} loading="lazy" />
+        ? <img className="photo" src={src} alt={alt} loading="lazy" decoding="async" />
         : <img className="art" src="/figma/building.svg" alt="No photo yet" />}
     </div>
   );

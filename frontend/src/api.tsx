@@ -49,7 +49,7 @@ const sampleListings = [
 const retryDelay = (attempt: number) => Math.min(1000 * 2 ** Math.min(attempt, 5), 30000);
 
 interface Data { listings: Listing[]; townships: Township[]; loading: boolean; offline: boolean }
-const DataContext = createContext<Data>({ listings: [], townships: [], loading: true, offline: false });
+export const DataContext = createContext<Data>({ listings: [], townships: [], loading: true, offline: false });
 export const useData = () => useContext(DataContext);
 
 // Listing pages skip the full list; call this when something there needs it after all.
@@ -67,7 +67,8 @@ type ListingResult =
   | { status: "ready"; listing: Listing; offline: boolean };
 
 export function useListing(id: string | undefined): ListingResult {
-  const [result, setResult] = useState<ListingResult>({ status: "loading" });
+  const initial = useData().listings.find((l) => String(l.id) === id);
+  const [result, setResult] = useState<ListingResult>(initial ? { status: "ready", listing: initial, offline: false } : { status: "loading" });
 
   useEffect(() => {
     if (!id || !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) {
