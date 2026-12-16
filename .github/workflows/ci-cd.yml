@@ -49,7 +49,7 @@ jobs:
   deploy:
     name: Deploy to Vercel
     needs: [backend, frontend]
-    # Only after a merge into the main branch.
+    # Release only tested pushes to the configured production branch.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency: production
@@ -58,21 +58,18 @@ jobs:
       VERCEL_ORG_ID: team_7k63z45cBZKIL3VnvKuTj7b7
     steps:
       - uses: actions/checkout@v4
-      - name: Check for the Vercel token
-        run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::VERCEL_TOKEN is not set, so nothing was deployed."
-          fi
+      - name: Verify Vercel deployment access
+        run: node scripts/check-vercel-access.mjs
       # Backend first, so the website never runs ahead of its API.
       - name: Deploy backend
         if: env.VERCEL_TOKEN != ''
         working-directory: backend
         env:
           VERCEL_PROJECT_ID: prj_pImFJzRQhzvIYRtd5W6obtcjtjms
-        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+        run: npx --yes vercel@latest deploy --prod --yes
       - name: Deploy frontend
         if: env.VERCEL_TOKEN != ''
         working-directory: frontend
         env:
           VERCEL_PROJECT_ID: prj_OmYpjl8WgHpy9VWH27uNFOteV0uQ
-        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+        run: npx --yes vercel@latest deploy --prod --yes
