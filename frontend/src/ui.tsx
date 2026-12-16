@@ -1,5 +1,5 @@
 import { listingPath } from "./paths";
-import type { CSSProperties, ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useData, type Listing } from "./api";
 import { useAuth } from "./auth";
@@ -166,12 +166,20 @@ export const money = (n: number) => `${n.toLocaleString("en-US")} MMK`;
 export function Picture({ src, alt = "", height, offset = -93 }: {
   src?: string; alt?: string; height?: number; offset?: number;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const failed = Boolean(src && src === failedSrc);
+  const { t } = useLang();
   const style = { "--h": height ? `${height}px` : undefined, "--y": `${offset}px` } as CSSProperties;
+  const label = failed ? t("Photo unavailable") : t("No photo yet");
   return (
     <div className="picture" style={style}>
-      {src
-        ? <img className="photo" src={src} alt={alt} loading="lazy" decoding="async" />
-        : <img className="art" src="/figma/building.svg" alt="No photo yet" />}
+      {src && !failed
+        ? <img key={src} className="photo" src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} />
+        : <div className="photo-placeholder" role="img" aria-label={alt ? `${alt}: ${label}` : label}>
+            <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="m8 22 16-13 16 13M12 20v19h24V20M20 39V27h8v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><path d="M29 12V8h6v9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+            <strong>{label}</strong>
+            <p>{t("Ask the agent for current photos.")}</p>
+          </div>}
     </div>
   );
 }

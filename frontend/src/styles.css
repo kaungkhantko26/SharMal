@@ -814,3 +814,22 @@ img.avatar { object-fit: cover; border-radius: 50%; flex: none; }
   .lost-shortcuts { gap: 14px 20px; font-size: 11px; }
   .lost-shortcuts > span { flex-basis: 100%; text-align: center; }
 }
+
+.photo-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; padding: 18px; color: #52698d; text-align: center; background: linear-gradient(145deg, #edf3ff, #e4edfb); }
+.photo-placeholder svg { width: 48px; height: 48px; flex: none; padding: 8px; border-radius: 14px; background: #ffffffa6; }
+.photo-placeholder strong { font-size: 13px; line-height: 1.5; font-weight: 500; }
+.photo-placeholder p { max-width: 220px; font-size: 12px; line-height: 1.6; color: #61738f; }
+.listing .photo-placeholder p, .thumbs .photo-placeholder p { display: none; }
+.thumbs .photo-placeholder { padding: 6px; gap: 3px; }
+.thumbs .photo-placeholder svg { width: 26px; height: 26px; padding: 3px; border-radius: 7px; }
+.thumbs .photo-placeholder strong { font-size: 9px; }
+.detail .photo-placeholder { gap: 14px; }
+.detail .photo-placeholder svg { width: 64px; height: 64px; padding: 12px; border-radius: 18px; }
+.detail .photo-placeholder strong { font-size: 16px; }
+.detail .photo-placeholder p { font-size: 13px; }
+.picture { container-type: size; }
+@container (max-height: 100px) {
+  .photo-placeholder { padding: 6px; gap: 0; }
+  .photo-placeholder strong, .photo-placeholder p { display: none; }
+  .photo-placeholder svg { width: 30px; height: 30px; padding: 4px; }
+}
