@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { authorizationHeaders, useAuth } from "./auth";
 import { useMatch } from "react-router-dom";
 
 export type Status = "AVAILABLE" | "RENTED" | "PENDING_CONFIRMATION";
@@ -67,6 +68,7 @@ type ListingResult =
   | { status: "ready"; listing: Listing; offline: boolean };
 
 export function useListing(id: string | undefined): ListingResult {
+  const { user } = useAuth();
   const initial = useData().listings.find((l) => String(l.id) === id);
   const [result, setResult] = useState<ListingResult>(initial ? { status: "ready", listing: initial, offline: false } : { status: "loading" });
 
@@ -90,6 +92,7 @@ export function useListing(id: string | undefined): ListingResult {
       inFlight = true;
       try {
         const res = await fetch(`/api/listings/${id}`, {
+          headers: authorizationHeaders(),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
         });
         if (!active || controller.signal.aborted) return;
@@ -133,9 +136,12 @@ export function useListing(id: string | undefined): ListingResult {
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", retryWhenVisible);
     };
-  }, [id]);
+  }, [id, user?.id]);
 
-  return result;
+  // Hide a previously fetched contact immediately when the viewer signs out.
+  return !user && result.status === "ready"
+    ? { ...result, listing: { ...result.listing, contactPhone: null } }
+    : result;
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {

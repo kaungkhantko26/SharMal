@@ -19,6 +19,11 @@ const token = {
 
 const call = (path: string, body?: object, method?: string) => request(`/api/auth/${path}`, body, method);
 
+export function authorizationHeaders(): Record<string, string> {
+  const saved = token.get();
+  return saved ? { Authorization: `Bearer ${saved}` } : {};
+}
+
 // An API request carrying the signed-in user's token.
 export async function request(url: string, body?: object, method = body ? "POST" : "GET") {
   const saved = token.get();

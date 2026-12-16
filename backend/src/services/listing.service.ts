@@ -19,13 +19,14 @@ type ListingWithRelations =
   }>;
 
 function toPublicListing(
-  listing: ListingWithRelations
+  listing: ListingWithRelations,
+  includeContact = false
 ) {
   const { contactConsent, ...data } = listing;
 
   return {
     ...data,
-    contactPhone: contactConsent
+    contactPhone: includeContact && contactConsent
       ? listing.contactPhone
       : null,
   };
@@ -84,10 +85,10 @@ export async function getListings(
     orderBy: { createdAt: "desc" },
   });
 
-  return listings.map(toPublicListing);
+  return listings.map(listing => toPublicListing(listing));
 }
 
-export async function getListingById(id: number) {
+export async function getListingById(id: number, includeContact = false) {
   if (isLocalDemoMode()) return getLocalDemoListingById(id);
 
   const listing = await prisma.listing.findFirst({
@@ -101,7 +102,7 @@ export async function getListingById(id: number) {
     include: listingInclude,
   });
 
-  return listing ? toPublicListing(listing) : null;
+  return listing ? toPublicListing(listing, includeContact) : null;
 }
 
 export async function getTownships() {

@@ -22,10 +22,10 @@ router.get("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
   const agents = await prisma.user.findMany({
     where: { agentApproved: true, agentPhone: { not: null } },
-    select: profile,
+    select: { ...profile, agentPhone: false },
     orderBy: { name: "asc" },
   });
-  res.status(200).json({ success: true, data: agents });
+  res.status(200).json({ success: true, data: agents.map(agent => ({ ...agent, agentPhone: null })) });
 });
 
 router.all("/me", (req, res, next) => {
@@ -39,7 +39,8 @@ router.get("/me", async (req, res) => {
   res.status(200).json({ success: true, data: agent });
 });
 
-// A profile is public once approved. Before that only the agent and admins can see it.
+// Approved profile information is public; contact numbers require a valid session.
+// Before approval, only the agent and admins can see the profile.
 router.get("/:id", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);
@@ -48,7 +49,7 @@ router.get("/:id", async (req, res) => {
   if (!agent || (!agent.agentApproved && user?.id !== id && user?.role !== "ADMIN")) {
     return void res.status(404).json({ success: false, message: "Agent not found." });
   }
-  res.status(200).json({ success: true, data: { ...agent, mine: user?.id === id } });
+  res.status(200).json({ success: true, data: { ...agent, agentPhone: user ? agent.agentPhone : "", mine: user?.id === id } });
 });
 
 // Apply to become an agent, or update your agent profile. Approval is still up to an admin.

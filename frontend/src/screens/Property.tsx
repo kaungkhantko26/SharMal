@@ -1,3 +1,4 @@
+import { useAuth } from "../auth";
 import { listingId, listingPath } from "../paths";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -210,6 +211,9 @@ export function MapView() {
 const dial = (phone: string) => phone.replace(/[^\d+]/g, "");
 
 export function Contact() {
+  const { user, checking } = useAuth();
+  if (checking) return <Screen title="Rental contact" back><p role="status">Loading…</p></Screen>;
+  if (!user) return <Screen title="Rental contact" back><Empty title="Sign in to view contact details" text="Sign in to contact the landlord or agent for this rental." action="Sign in" to="/signin" /></Screen>;
   return (
     <WithListing title="Rental contact">
       {(l) => (

@@ -8,7 +8,7 @@ import { Avatar, Icon, Screen } from "../ui";
 import { AgentSignUp } from "./Account";
 
 export interface Agent {
-  id: number; name: string; agentPhone: string; agentArea: string | null; agentAbout: string | null;
+  id: number; name: string; agentPhone: string | null; agentArea: string | null; agentAbout: string | null;
   agentPhoto: string | null;
   agentApproved: boolean; createdAt: string; mine?: boolean;
 }
@@ -19,13 +19,16 @@ export function AgentProfile() {
   const [agent, setAgent] = useState<Agent | null>();
 
   useEffect(() => {
-    request(`/api/agents/${id}`).then(setAgent).catch(() => setAgent(null));
+    let active = true;
+    setAgent(undefined);
+    request(`/api/agents/${id}`).then(value => { if (active) setAgent(value); }).catch(() => { if (active) setAgent(null); });
+    return () => { active = false; };
   }, [id, user]);
 
   if (agent === undefined) return <Screen title="Agent profile" back><p className="muted center" role="status">Loading…</p></Screen>;
   if (!agent) return <Screen title="Agent profile" back><p className="card muted">This agent profile isn’t available.</p></Screen>;
 
-  const number = agent.agentPhone.replace(/[^\d+]/g, "");
+  const number = agent.agentPhone?.replace(/[^\d+]/g, "");
   return (
     <Screen title="Agent profile" back>
       <section className="card agent-profile">
@@ -34,14 +37,14 @@ export function AgentProfile() {
         <span className={agent.agentApproved ? "tag green" : "tag"}>{agent.agentApproved ? "Approved agent" : "Waiting for approval"}</span>
         <ul className="roommate-facts">
           <li><Icon name="pin" size={18} />{agent.agentArea ?? "Area not provided"}</li>
-          <li><Icon name="phone" size={18} />{agent.agentPhone}</li>
+          <li><Icon name="phone" size={18} />{user && agent.agentPhone ? agent.agentPhone : "Sign in to view phone number"}</li>
           <li><Icon name="clock" size={18} />Joined {new Date(agent.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</li>
         </ul>
         <p className="muted">{agent.agentAbout ?? "This agent hasn’t added a description yet."}</p>
-        <div className="split">
+        {user && agent.agentPhone ? <div className="split">
           <a className="btn" href={`tel:${number}`}>Call</a>
           <a className="btn outline" href={`sms:${number}`}>Message</a>
-        </div>
+        </div> : !user ? <Link className="btn" to="/signin">Sign in to contact this agent</Link> : <p className="muted">Contact details unavailable.</p>}
       </section>
       {agent.mine
         ? <Link className="btn outline" to="/agent-register">Edit my profile</Link>
@@ -108,7 +111,7 @@ function AgentForm({ id, isAgent }: { id: number; isAgent: boolean }) {
           {shown && <button type="button" className="btn outline" onClick={() => setPhoto(null)}>Remove</button>}
         </div>
         <label className="label">Phone number
-          <span className="field"><input name="agentPhone" type="tel" required pattern="\+?[0-9 \-]{6,20}" defaultValue={current?.agentPhone} placeholder="09 123 456 789" /></span>
+          <span className="field"><input name="agentPhone" type="tel" required pattern="\+?[0-9 \-]{6,20}" defaultValue={current?.agentPhone ?? ""} placeholder="09 123 456 789" /></span>
         </label>
         <label className="label">Area you cover
           <span className="field"><input name="agentArea" required maxLength={60} list="areas" defaultValue={current?.agentArea ?? ""} placeholder="Kamayut" /></span>
