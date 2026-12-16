@@ -55,8 +55,8 @@ Admin only. Photos and reports are preserved. Deleted listings are excluded from
 Phone numbers are hidden from other members by default. Owners can see their own number and enable sharing through `phoneConsent`. Roommate posts still require sign-in.
 
 ## Agent reapproval
-- Changing an approved agent's phone number or photo requires admin reapproval.
-- Description and service area changes keep the existing approval.
+- Changing an approved agent's phone number or photo requires admin reapproval. The new values are saved immediately and `agentApproved` becomes false, so the profile leaves the public list until review. Description and service area changes do not do this.
+- The previous phone and photo are copied to `previousAgentPhone` and `previousAgentPhoto` for that review only. Apply migration `20261216091500_add_agent_review_snapshot` before deploying this API.
+- Approve accepts the saved phone and photo and clears the snapshot. Rejecting an update restores the previous phone and photo and approves that earlier profile again. Rejecting a first application leaves the agent unapproved.
 - Pending agents are hidden from public agent listings and profiles.
-- Admins can reapprove agents through the existing approval endpoint.
-- Run the local database integration test with `npx tsx --test tests/agent-reapproval.integration.ts`.
+- Run the local database integration test with `npx tsx --test tests/agent-reapproval.integration.ts` after `npx prisma migrate deploy`.

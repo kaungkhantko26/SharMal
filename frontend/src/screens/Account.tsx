@@ -143,7 +143,7 @@ export function Profile() {
       {user && (
         <div className="card list">
           {user.agent
-            ? <Row to={`/agents/${user.id}`} icon="user" title="My agent profile" sub={user.agent === "APPROVED" ? "Approved agent" : "Waiting for approval"} />
+            ? <Row to={`/agents/${user.id}`} icon="user" title="My agent profile" sub={t(user.agent === "APPROVED" ? "Approved agent" : user.agent === "PENDING_REAPPROVAL" ? "Pending reapproval" : "Waiting for approval")} />
             : <Row to="/agent-register" icon="user" title="Become an agent" sub="Create your agent profile" />}
         </div>
       )}
@@ -193,7 +193,7 @@ const privacy: [string, string[]][] = [
     "Account: your name, email address, profile photo if added, and password. Passwords are stored only in scrambled (hashed) form.",
     "If you continue with Google, we get your name and email address from Google. We never see your Google password.",
     "Agent profile: your phone number, the area you cover, your description and your photo if you add one.",
-    "Roommate post: your gender, occupation, township, budget, interests, hobbies, description and phone number.",
+    "Roommate post: your name, gender, occupation, township, budget, interests, hobbies, description and phone number.",
     "Security records: sign-ups, sign-in attempts and errors, with the email address and IP address involved.",
     "Listing reports: what you tell us about a listing, with your IP address to limit spam.",
   ]],
@@ -202,10 +202,16 @@ const privacy: [string, string[]][] = [
     "To protect accounts, for example by blocking repeated wrong passwords.",
     "We don’t sell your information or show advertising.",
   ]],
+  ["Phone numbers and your consent", [
+    "Roommate phone numbers are private by default. A number is shown to other signed-in members only when you tick the consent box on your roommate post. The box is unticked for new posts and for posts that already existed.",
+    "You can withdraw consent at any time. Open Find a roommate, choose Edit my post, untick Show my phone number to signed-in members, and publish. The number is hidden from other members immediately. Shar Mal still keeps the number on your post so you can edit it or share it again.",
+    "You always see your own number when you edit your post, even after you withdraw consent.",
+    "An agent phone number and profile photo are shown to everyone only after an administrator approves the profile. If you change the phone number or profile photo, the new details are saved and the profile is hidden until an administrator reviews it. Approving shows the new details. Rejecting the update restores the previous phone number and photo.",
+  ]],
   ["Who can see it", [
-    "Anyone: your agent profile with its phone number once approved.",
-    "Signed-in users only: roommate profiles, including names, gender and phone numbers.",
-    "Shar Mal admins: agent applications and security records.",
+    "Anyone: an approved agent profile, including the phone number and photo.",
+    "Signed-in members: roommate posts. Phone numbers appear only when the poster has consented. Your own post always includes your number for you.",
+    "Shar Mal admins: agent applications, phone and photo updates waiting for review, listing reports and security records.",
   ]],
   ["Services we rely on", [
     "Vercel hosts the website and Neon hosts the database, in Singapore or other countries outside Myanmar.",
@@ -221,24 +227,28 @@ const privacy: [string, string[]][] = [
   ]],
   ["Your choices", [
     "You can browse without an account, and edit or delete your roommate post at any time.",
+    "Untick phone consent on your roommate post to stop showing your number. The change takes effect as soon as you publish.",
     "To have your account or agent profile deleted, contact the Shar Mal team.",
   ]],
 ];
 
-export const Privacy = () => (
-  <Screen title="Privacy policy" back>
-    <section className="policy card">
-      <h2>Your privacy on Shar Mal</h2>
-      <p className="muted">What we collect, why, and who can see it. Last updated December 2026.</p>
-      {privacy.map(([title, lines]) => (
-        <div key={title}>
-          <h3>{title}</h3>
-          <ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul>
-        </div>
-      ))}
-    </section>
-  </Screen>
-);
+export const Privacy = () => {
+  const { t } = useLang();
+  return (
+    <Screen title="Privacy policy" back>
+      <section className="policy card">
+        <h2>{t("Your privacy on Shar Mal")}</h2>
+        <p className="muted">{t("What we collect, why, and who can see it. Last updated December 2026.")}</p>
+        {privacy.map(([title, lines]) => (
+          <div key={title}>
+            <h3>{t(title)}</h3>
+            <ul>{lines.map((line) => <li key={line}>{t(line)}</li>)}</ul>
+          </div>
+        ))}
+      </section>
+    </Screen>
+  );
+};
 
 function Input({ label, icon, ...props }: { label: string; icon: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (

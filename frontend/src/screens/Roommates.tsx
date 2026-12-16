@@ -1,15 +1,31 @@
 // Roommate finder: filter posts, see best matches, or share your own.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { z } from "zod";
 import { useData } from "../api";
 import { request, useAuth, type User } from "../auth";
+import { useLang } from "../i18n";
 import { Avatar, Empty, Icon, Screen, money } from "../ui";
 
 type Gender = "ANY" | "FEMALE" | "MALE";
 interface Post {
   id: number; name: string; headline: string; ownGender: Gender; gender: Gender; occupation: string;
   township: string; budget: number; about: string; interests: string[]; hobbies: string[];
-  phone: string | null; mine: boolean;
+  phone: string | null; phoneConsent: boolean; mine: boolean;
 }
+
+const roommatePostSchema = z.object({
+  township: z.string().trim().min(1).max(60),
+  budget: z.coerce.number().int().positive().max(2147483647),
+  gender: z.enum(["ANY", "FEMALE", "MALE"]),
+  about: z.string().trim().min(10).max(500),
+  headline: z.string().trim().min(1).max(60),
+  ownGender: z.enum(["ANY", "FEMALE", "MALE"]),
+  occupation: z.string().trim().min(1).max(40),
+  interests: z.array(z.string().trim().min(1).max(30)).max(10),
+  hobbies: z.array(z.string().trim().min(1).max(30)).max(10),
+  phone: z.string().trim().regex(/^\+?[0-9 -]{6,20}$/),
+  phoneConsent: z.boolean(),
+});
 
 const own = { FEMALE: "Female", MALE: "Male", ANY: "Prefer not to say" };
 const wanted = { ANY: "Any roommate", FEMALE: "Female roommate", MALE: "Male roommate" };
@@ -87,6 +103,7 @@ export function Roommates() {
 }
 
 function RoommateBoard({ user }: { user: User }) {
+  const { t } = useLang();
   const { townships } = useData();
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState("");
@@ -122,13 +139,20 @@ function RoommateBoard({ user }: { user: User }) {
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
+    const phoneConsent = (e.currentTarget.elements.namedItem("phoneConsent") as HTMLInputElement | null)?.checked === true;
+    const parsed = roommatePostSchema.safeParse({
+      ...Object.fromEntries(data),
+      interests: data.getAll("interests"),
+      hobbies: data.getAll("hobbies"),
+      phoneConsent,
+    });
+    if (!parsed.success) {
+      setError(t("Check your details and try again."));
+      return;
+    }
     setBusy(true);
     try {
-      await request("/api/roommates", {
-        ...Object.fromEntries(data),
-        interests: data.getAll("interests"),
-        hobbies: data.getAll("hobbies"),
-      });
+      await request("/api/roommates", parsed.data);
       setWriting(false);
       await load();
     } catch (err) {
@@ -174,7 +198,7 @@ function RoommateBoard({ user }: { user: User }) {
       {error && <p className="notice" role="alert">{error}</p>}
 
       {writing && (
-        <form className="card roommate-form" onSubmit={submit}>
+        <form className="card roommate-form" key={mine ? `edit-${mine.id}` : "new"} onSubmit={submit}>
           <label className="label">Headline
             <span className="field"><input name="headline" required maxLength={60} defaultValue={mine?.headline} placeholder="Quiet student looking near campus" /></span>
           </label>
@@ -207,10 +231,14 @@ function RoommateBoard({ user }: { user: User }) {
             <textarea name="about" required minLength={10} maxLength={500} rows={4} defaultValue={mine?.about}
               placeholder="Daily routine, when you want to move in…" />
           </label>
-          <label className="label">Phone number
+          <label className="label">{t("Phone number")}
             <span className="field"><input name="phone" type="tel" required pattern="\+?[0-9 \-]{6,20}" defaultValue={mine?.phone ?? ""} placeholder="09 123 456 789" /></span>
           </label>
-          <p className="muted">Your name and post are public. Only signed-in users see your phone number.</p>
+          <label className="checks">
+            <input type="checkbox" name="phoneConsent" defaultChecked={Boolean(mine?.phoneConsent)} />
+            {" "}{t("Show my phone number to signed-in members")}
+          </label>
+          <p className="muted">{t("Your name and post are visible to signed-in members. Your phone number stays hidden unless you agree to show it. You can withdraw that agreement later by editing this post and unticking the box. The number is hidden immediately.")}</p>
           <button className="btn" disabled={busy}>{busy ? "Please wait…" : "Publish"}</button>
         </form>
       )}

@@ -73,6 +73,7 @@ export function HomePage() {
   return (
     <Screen title="Shar Mal">
       {user?.agent === "PENDING" && <p className="notice" role="status">{t("Your agent account is waiting for approval.")}</p>}
+      {user?.agent === "PENDING_REAPPROVAL" && <p className="notice" role="status">{t("Your phone number or profile photo is waiting for administrator review. Renters cannot see your agent profile until that review is finished.")}</p>}
 
       <section className="land-hero">
         <div className="land-text">

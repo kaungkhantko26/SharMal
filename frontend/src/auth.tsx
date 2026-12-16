@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export interface User { id: number; name: string; email: string; role: "USER" | "ADMIN"; agent: "PENDING" | "APPROVED" | null; profilePhoto: string | null; googleLinked: boolean }
+export interface User { id: number; name: string; email: string; role: "USER" | "ADMIN"; agent: "PENDING" | "PENDING_REAPPROVAL" | "APPROVED" | null; profilePhoto: string | null; googleLinked: boolean }
 
 const KEY = "sharmal.token";
 

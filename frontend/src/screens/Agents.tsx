@@ -4,16 +4,19 @@ import { Link, useParams } from "react-router-dom";
 import { useData } from "../api";
 import { request, useAuth } from "../auth";
 import { shrinkPhoto } from "../image";
+import { useLang } from "../i18n";
 import { Avatar, Icon, Screen } from "../ui";
 import { AgentSignUp } from "./Account";
 
 export interface Agent {
   id: number; name: string; agentPhone: string; agentArea: string | null; agentAbout: string | null;
   agentPhoto: string | null;
-  agentApproved: boolean; createdAt: string; mine?: boolean;
+  agentApproved: boolean; pendingReapproval?: boolean; createdAt: string; mine?: boolean;
+  previousAgentPhone?: string | null; previousAgentPhoto?: string | null;
 }
 
 export function AgentProfile() {
+  const { t } = useLang();
   const { id } = useParams();
   const { user } = useAuth();
   const [agent, setAgent] = useState<Agent | null>();
@@ -26,14 +29,30 @@ export function AgentProfile() {
   if (!agent) return <Screen title="Agent profile" back><p className="card muted">This agent profile isn’t available.</p></Screen>;
 
   const number = agent.agentPhone.replace(/[^\d+]/g, "");
+  const status = agent.agentApproved ? "Approved agent" : agent.pendingReapproval ? "Pending reapproval" : "Waiting for approval";
+  const phoneChanged = agent.previousAgentPhone != null && agent.previousAgentPhone !== agent.agentPhone;
+  const photoChanged = (agent.previousAgentPhone != null || agent.previousAgentPhoto != null) && agent.previousAgentPhoto !== agent.agentPhoto;
   return (
     <Screen title="Agent profile" back>
       <section className="card agent-profile">
         <Avatar id={agent.id} photo={agent.agentPhoto} agent />
         <h2>{agent.name}</h2>
-        <span className={agent.agentApproved ? "tag green" : "tag"}>{agent.agentApproved ? "Approved agent" : "Waiting for approval"}</span>
+        <span className={agent.agentApproved ? "tag green" : "tag amber"}>{t(status)}</span>
+        {photoChanged && (
+          <div className="review-pair">
+            <figure>
+              <small className="muted">{t("Previous photo")}</small>
+              <Avatar id={agent.id} photo={agent.previousAgentPhoto} agent />
+            </figure>
+            <figure>
+              <small className="muted">{t("Updated photo")}</small>
+              <Avatar id={agent.id} photo={agent.agentPhoto} agent />
+            </figure>
+          </div>
+        )}
         <ul className="roommate-facts">
           <li><Icon name="pin" size={18} />{agent.agentArea ?? "Area not provided"}</li>
+          {phoneChanged && <li><Icon name="phone" size={18} />{t("Previous phone number")}: {agent.previousAgentPhone}</li>}
           <li><Icon name="phone" size={18} />{agent.agentPhone}</li>
           <li><Icon name="clock" size={18} />Joined {new Date(agent.createdAt).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}</li>
         </ul>
@@ -57,6 +76,7 @@ export function BecomeAgent() {
 }
 
 function AgentForm({ id, isAgent }: { id: number; isAgent: boolean }) {
+  const { t } = useLang();
   const { townships } = useData();
   const [current, setCurrent] = useState<Agent | null | undefined>(isAgent ? undefined : null);
   const [error, setError] = useState("");
@@ -118,6 +138,11 @@ function AgentForm({ id, isAgent }: { id: number; isAgent: boolean }) {
           <textarea name="agentAbout" required minLength={10} maxLength={500} rows={4} defaultValue={current?.agentAbout ?? ""} placeholder="Your experience and the kind of places you help with" />
         </label>
         <p className="muted">Your profile is shown publicly after an admin approves it.</p>
+        {isAgent && (
+          <p className="notice" role="note">
+            {t("Changing your phone number or profile photo requires administrator reapproval. Your verification status may be temporarily affected until the review is completed.")}
+          </p>
+        )}
         <button className="btn" disabled={busy}>{busy ? "Please wait…" : isAgent ? "Save profile" : "Become an agent"}</button>
       </form>
     </Screen>

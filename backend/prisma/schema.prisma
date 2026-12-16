@@ -99,6 +99,9 @@ model User {
   agentAbout    String?
   // A small JPEG as a data URL. The website shrinks it before upload.
   agentPhoto    String?
+  // Last approved phone and photo. Set only while a phone or photo change waits for review.
+  previousAgentPhone String?
+  previousAgentPhoto String?
   profilePhoto  String?
   createdAt    DateTime  @default(now())
   sessions     Session[]
