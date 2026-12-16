@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { Link, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { listingPath } from "./paths";
 import { Welcome, Language } from "./screens/Onboarding";
 import { Explore, Filters, Townships, TownshipListings } from "./screens/Browse";
@@ -16,6 +16,7 @@ import { Assistant } from "./screens/Assistant";
 import { Pricing } from "./screens/Pricing";
 import { Nearby } from "./screens/Nearby";
 import { Seo } from "./seo";
+import { NotFound } from "./screens/NotFound";
 
 // Links shared before the address changed, like /listings/5/map, still work.
 function OldListingLink() {
@@ -81,7 +82,7 @@ export default function App() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="*" element={<main className="screen"><h1>Page not found</h1><p>This address is unavailable.</p><Link to="/explore">Explore housing</Link></main>} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
     </div>
     {typeof window !== "undefined" && pathname !== "/welcome" && pathname !== "/language" && <Assistant />}

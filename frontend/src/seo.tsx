@@ -12,11 +12,17 @@ export const pages: Record<string, [string, string]> = {
   "/privacy": ["Shar Mal privacy policy", "Learn how Shar Mal handles account information, contact details and roommate privacy."],
   "/pricing": ["Shar Mal planned pricing", "View planned rental promotion and agent subscription options. Paid plans are coming soon; no payments are currently collected."],
 };
+const utilityTitles: Record<string, string> = {
+  "/signin": "Sign in", "/signup": "Create an account", "/profile": "Your profile",
+  "/admin": "Admin", "/compare": "Compare rental homes", "/roommates": "Find a roommate",
+  "/filters": "Filter rental homes", "/agent-register": "Become an agent", "/nearby": "Rentals near campus or work",
+  "/welcome": "Welcome", "/language": "Choose your language", "/forgot-password": "Reset your password", "/reset-password": "Reset your password",
+};
 export function metadata(path: string) {
   const entry = pages[path];
   const township = /^\/townships\/([^/]+)$/.exec(path);
   const listing = /^\/app\/listing\/id\d+$/.test(path);
-  const title = entry?.[0] ?? (township ? `${decodeURIComponent(township[1])} rentals in Yangon` : listing ? "Rental property details in Yangon" : "Shar Mal");
+  const title = entry?.[0] ?? (township ? `${decodeURIComponent(township[1])} rentals in Yangon` : listing ? "Rental property details in Yangon" : utilityTitles[path] ?? (/^\/agents\/\d+$/.test(path) ? "Agent profile" : /^\/app\/listing\//.test(path) ? "Rental property" : "Page not found"));
   const description = entry?.[1] ?? (township ? `Browse rental homes in ${decodeURIComponent(township[1])}, Yangon. Compare monthly rent, property types and facilities on Shar Mal.` : "Find and compare rental housing in Yangon with Shar Mal.");
   return { title: `${title} | Shar Mal`, description, url: origin + path, index: Boolean(entry || township || listing) };
 }
