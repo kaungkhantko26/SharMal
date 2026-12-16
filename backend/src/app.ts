@@ -11,6 +11,13 @@ import roommateRoutes from "./routes/roommate.routes";
 import assistantRoutes from "./routes/assistant.routes";
 import { errorHandler } from "./middlewares/error.middleware";
 
+// The Express builder reads this export. Top-level vercel.json regions were not applied:
+// production stayed in iad1 while Neon is in Singapore (ap-southeast-1 / sin1).
+export const config = {
+  preferredRegion: "sin1",
+  regions: ["sin1"],
+};
+
 const app = express();
 
 // On Vercel the client address arrives through a proxy; the sign-in limit needs the real one.

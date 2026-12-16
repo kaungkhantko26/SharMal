@@ -48,30 +48,46 @@ jobs:
   deploy:
     name: Deploy to Vercel
     needs: [backend, frontend]
-    # Only after a merge into the main branch.
+    # Push to feature/backend-setup, after both builds pass. Pull requests do not deploy.
+    # Projects are deployed with the Vercel CLI and are not Git-linked.
+    # The job skips, and stays green, until every secret below is set on this repository.
+    #   VERCEL_TOKEN                 — token that can deploy to the team
+    #   VERCEL_ORG_ID                — team id (team_…)
+    #   VERCEL_PROJECT_ID            — backend project id (shar-mal-api)
+    #   VERCEL_FRONTEND_PROJECT_ID   — frontend project id (shar-mal)
+    # Run the backend deploy from backend/ and the frontend deploy from frontend/.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency: production
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: team_7k63z45cBZKIL3VnvKuTj7b7
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_FRONTEND_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check for the Vercel token
+      - name: Check Vercel deploy secrets
+        id: vercel
         run: |
-          if [ -z "$VERCEL_TOKEN" ]; then
-            echo "::warning::VERCEL_TOKEN is not set, so nothing was deployed."
+          missing=()
+          [ -z "$VERCEL_TOKEN" ] && missing+=("VERCEL_TOKEN")
+          [ -z "$VERCEL_ORG_ID" ] && missing+=("VERCEL_ORG_ID")
+          [ -z "$VERCEL_PROJECT_ID" ] && missing+=("VERCEL_PROJECT_ID")
+          [ -z "$VERCEL_FRONTEND_PROJECT_ID" ] && missing+=("VERCEL_FRONTEND_PROJECT_ID")
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Vercel deploy skipped::Missing repository secrets: ${missing[*]}. Nothing was deployed. Add them under Settings → Secrets and variables → Actions. VERCEL_PROJECT_ID is the backend (shar-mal-api). VERCEL_FRONTEND_PROJECT_ID is the frontend (shar-mal)."
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
           fi
       # Backend first, so the website never runs ahead of its API.
       - name: Deploy backend
-        if: env.VERCEL_TOKEN != ''
+        if: steps.vercel.outputs.deploy == 'true'
         working-directory: backend
-        env:
-          VERCEL_PROJECT_ID: prj_pImFJzRQhzvIYRtd5W6obtcjtjms
         run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
       - name: Deploy frontend
-        if: env.VERCEL_TOKEN != ''
+        if: steps.vercel.outputs.deploy == 'true'
         working-directory: frontend
         env:
-          VERCEL_PROJECT_ID: prj_OmYpjl8WgHpy9VWH27uNFOteV0uQ
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
         run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"

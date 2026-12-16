@@ -7,7 +7,10 @@ import { isLocalDemoMode } from "./local-demo.service";
 
 const SESSION_DAYS = 30;
 const PASSWORD_RESET_MINUTES = 30;
-type PublicUserFields = Pick<User, "id" | "name" | "email" | "role" | "agentPhone" | "agentApproved" | "profilePhoto" | "googleId">;
+type PublicUserFields = Pick<User, "id" | "name" | "email" | "role" | "agentPhone" | "agentApproved" | "profilePhoto" | "googleId"> & {
+  previousAgentPhone?: string | null;
+  previousAgentPhoto?: string | null;
+};
 type DemoUser = PublicUserFields & { passwordHash: string };
 type DemoSession = { userId: number; expiresAt: Date };
 type DemoPasswordReset = { userId: number; expiresAt: Date };
@@ -43,7 +46,13 @@ const toPublicUser = (user: PublicUserFields) => ({
   name: user.name,
   email: user.email,
   role: user.role,
-  agent: user.agentPhone ? (user.agentApproved ? "APPROVED" : "PENDING") : null,
+  agent: !user.agentPhone
+    ? null
+    : user.agentApproved
+      ? "APPROVED"
+      : user.previousAgentPhone || user.previousAgentPhoto
+        ? "PENDING_REAPPROVAL"
+        : "PENDING",
   profilePhoto: user.profilePhoto,
   googleLinked: Boolean(user.googleId),
 });
