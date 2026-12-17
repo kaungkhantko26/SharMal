@@ -7,8 +7,8 @@ import { useLang } from "../i18n";
 import { Avatar, Icon, Row, Screen } from "../ui";
 
 export function Profile() {
-  const { t } = useLang();
-  const { user, signOut, updateProfilePhoto, linkGoogleAccount } = useAuth();
+  const { t, lang } = useLang();
+  const { user, checking, signOut, updateProfilePhoto, linkGoogleAccount } = useAuth();
   const [photoError, setPhotoError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
   const [googleMessage, setGoogleMessage] = useState("");
@@ -47,63 +47,44 @@ export function Profile() {
     }
   };
 
+  if (checking) return <Screen title="Profile"><p className="muted center" role="status">Loading your account…</p></Screen>;
+  const initials = user?.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+
   return (
     <Screen title="Profile">
-      <section className={`hero guest-hero profile-hero${user?.profilePhoto ? " has-profile-photo" : ""}`}>
-        {user ? <Avatar id={user.id} photo={user.profilePhoto} /> : <Icon name="user" />}
-        <h2>{user ? user.name : t("Guest profile")}</h2>
-        <p className="muted">{user ? user.email : "Sign in or create an account. You can keep browsing as a guest."}</p>
-        {user ? (
-          <>
-            <div className="profile-photo-pick">
-              <label className="btn outline">
-                {photoBusy ? "Saving…" : user.profilePhoto ? "Change photo" : "Upload photo"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="visually-hidden"
-                  disabled={photoBusy}
-                  onChange={(event) => {
-                    const file = event.currentTarget.files?.[0];
-                    event.currentTarget.value = "";
-                    void selectPhoto(file);
-                  }}
-                />
-              </label>
-              {user.profilePhoto && (
-                <button type="button" className="btn outline" disabled={photoBusy} onClick={removePhoto}>Remove</button>
-              )}
-            </div>
-            {photoError && <p className="notice" role="alert">{photoError}</p>}
-            <button className="btn outline" onClick={() => setConfirmSignOut(true)}>{t("Sign out")}</button>
-          </>
-        ) : (
-          <div className="split">
-            <Link className="btn" to="/signin">{t("Sign in")}</Link>
-            <Link className="btn outline" to="/signup">{t("Sign up")}</Link>
+      <div className="account-layout">
+        <div className="account-intro"><span>{t("YOUR ACCOUNT")}</span><p>{t("A little space for you and your next chapter.")}</p></div>
+        <section className="account-identity" aria-labelledby="account-name">
+          <div className="account-cover" aria-hidden="true"><span /><span /><span /></div>
+          <div className="account-identity-body">
+            <div className="account-portrait">{user?.profilePhoto ? <Avatar id={user.id} photo={user.profilePhoto} /> : <span className="account-initials" aria-hidden="true">{user ? initials : <Icon name="user" size={32} />}</span>}</div>
+            <div className="account-person"><span className="account-membership">{t(user ? user.role === "ADMIN" ? "Administrator" : user.agent === "APPROVED" ? "Rental agent" : "Shar Mal member" : "Welcome, explorer")}</span><h2 id="account-name">{user ? user.name : t("Make yourself at home.")}</h2><p>{user ? user.email : t("Browse as a guest, or sign in to connect with agents and find roommates.")}</p></div>
+            {user ? <div className="account-photo-actions">
+              <label className="account-photo-button">{photoBusy ? t("Saving…") : t(user.profilePhoto ? "Change photo" : "Upload photo")}<input type="file" accept="image/*" className="visually-hidden" disabled={photoBusy} aria-label={t(user.profilePhoto ? "Change profile photo" : "Upload profile photo")} onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; void selectPhoto(file); }} /></label>
+              {user.profilePhoto && <button type="button" className="account-photo-remove" disabled={photoBusy} onClick={removePhoto}>{t("Remove photo")}</button>}
+              <small>{t("JPG or PNG, up to 10 MB")}</small>
+            </div> : <div className="account-guest-actions"><Link className="btn" to="/signin">{t("Sign in")}</Link><Link className="btn outline" to="/signup">{t("Create an account")}</Link></div>}
           </div>
-        )}
-      </section>
-      {user && (
-        <section className="card google-link">
-          <h2>{t(user.googleLinked ? "Google account connected" : "Connect Google")}</h2>
-          {user.googleLinked ? (
-            <p className="muted">{t("Your Google account is linked to this Shar Mal account.")}</p>
-          ) : (
-            <>
-              <p className="muted">{t("Link a Google account with the same email address. Your password and account role will stay unchanged.")}</p>
-              <GoogleButton
-                onCredential={linkGoogleAccount}
-                onDone={() => setGoogleMessage("Google account linked.")}
-                onError={setGoogleMessage}
-                showSeparator={false}
-                buttonText="continue_with"
-              />
-            </>
-          )}
-          {googleMessage && <p className="notice" role="status">{t(googleMessage)}</p>}
+          {photoError && <p className="notice account-photo-error" role="alert">{photoError}</p>}
         </section>
-      )}
+        <div className="account-settings-grid">
+          <section className="account-panel" aria-labelledby="account-preferences">
+            <div className="account-panel-heading"><span className="account-section-icon"><Icon name="document" size={21} /></span><div><h2 id="account-preferences">{t("Account & preferences")}</h2><p>{t("The details that make this space yours.")}</p></div></div>
+            {user && <div className="account-connection"><span className="account-google-mark" aria-hidden="true">G</span><div><h3>{t("Google sign-in")}</h3><p>{t(user.googleLinked ? "Connected to your account" : "Connect using the same email address.")}</p></div><span className={`account-connection-status${user.googleLinked ? " connected" : ""}`}>{t(user.googleLinked ? "Connected" : "Not linked")}</span></div>}
+            {user && !user.googleLinked && <div className="account-google-action"><GoogleButton onCredential={linkGoogleAccount} onDone={() => setGoogleMessage("Google account linked.")} onError={setGoogleMessage} showSeparator={false} buttonText="continue_with" /></div>}
+            {googleMessage && <p className="notice" role="status">{t(googleMessage)}</p>}
+            <div className="account-setting-rows"><Row to="/language" icon="document" title={t("Language")} sub={lang === "my" ? "မြန်မာ" : "English"} />{user?.role === "ADMIN" && <Row to="/admin" icon="info" title="Admin dashboard" sub="Manage listings, agents and activity" />}</div>
+          </section>
+          <section className="account-next" aria-labelledby="account-next-title">
+            <div className="account-next-top"><span>{t("YOUR NEXT MOVE")}</span><Icon name="building" size={42} /></div>
+            <h2 id="account-next-title">{t(user?.agent ? "Your agent journey." : user ? "Help someone find home." : "Your next home is out there.")}</h2>
+            <p>{t(user?.agent === "APPROVED" ? "Your approved agent profile is ready to help renters connect with you." : user?.agent === "PENDING" ? "Your profile is waiting for approval. You can check and update your details here." : user ? "Know the neighbourhood? Create an agent profile and help renters find their place." : "Explore homes by area, budget and commute. No account needed to start looking.")}</p>
+            <Link className="account-next-link" to={user?.agent ? `/agents/${user.id}` : user ? "/agent-register" : "/explore"}>{t(user?.agent ? "View my agent profile" : user ? "Become an agent" : "Explore housing")}<span aria-hidden="true">→</span></Link>
+          </section>
+        </div>
+        <section className="account-support" aria-labelledby="account-support-title"><div className="account-support-heading"><h2 id="account-support-title">{t("Here when you need us.")}</h2><p>{t("A little guidance for your home search.")}</p></div><div className="account-support-grid">{[["/help", "info", "Help center", "Answers & getting started"], ["/about", "building", "About Shar Mal", "Our story & coverage"], ["/support", "phone", "Contact us", "Questions & listing feedback"], ["/privacy", "lock", "Privacy policy", "Your information, explained"]].map(([to, icon, title, sub]) => <Link key={to} to={to}><span className="account-support-icon"><Icon name={icon} size={23} /></span><h3>{t(title)}</h3><p>{t(sub)}</p><span className="account-support-arrow" aria-hidden="true">→</span></Link>)}</div></section>
+        {user && <div className="account-session"><div><Icon name="lock" size={18} /><span>{t("All done for now?")} <small>{t("You can sign back in whenever you need.")}</small></span></div><button className="account-signout" onClick={() => setConfirmSignOut(true)}>{t("Sign out")}<span aria-hidden="true">→</span></button></div>}
+      </div>
       {confirmSignOut && (
         <dialog
           ref={signOutDialog}
@@ -139,24 +120,7 @@ export function Profile() {
           </div>
         </dialog>
       )}
-      <div className="card list"><Row to="/language" icon="document" title={t("Language")} sub="English / Burmese" /></div>
-      {user && (
-        <div className="card list">
-          {user.agent
-            ? <Row to={`/agents/${user.id}`} icon="user" title="My agent profile" sub={user.agent === "APPROVED" ? "Approved agent" : "Waiting for approval"} />
-            : <Row to="/agent-register" icon="user" title="Become an agent" sub="Create your agent profile" />}
-        </div>
-      )}
-      {user?.role === "ADMIN" && (
-        <div className="card list"><Row to="/admin" icon="info" title="Admin dashboard" sub="Manage listings, agents and activity" /></div>
-      )}
-      <h2>About and support</h2>
-      <div className="card list">
-        <Row to="/help" icon="info" title="Help center" sub="Answers and shortcuts" />
-        <Row to="/about" icon="info" title="About Shar Mal" sub="Project and coverage" />
-        <Row to="/support" icon="phone" title="Contact Shar Mal" sub="Support and listing feedback" />
-        <Row to="/privacy" icon="document" title="Privacy policy" sub="Information and privacy" />
-      </div>
+
     </Screen>
   );
 }
