@@ -59,10 +59,20 @@ export async function limitByAddress(req: Request, res: Response, next: NextFunc
 // Bound model usage per visitor to limit abuse and unexpected API costs.
 export async function limitAssistant(req: Request, res: Response, next: NextFunction) {
   const address = req.ip || req.socket.remoteAddress || "local";
+  res.set("Retry-After", String(WINDOW_MS / 1000));
   const count = await hit(`assistant:${address}`);
   if (count > 20) {
     res.status(429).json({ success: false, message: "Too many assistant requests. Try again later." });
     return;
   }
+  // Shared PostgreSQL counter survives serverless instances and bounds distributed abuse.
+  // 300 calls per 15 minutes, lowerable through deployment configuration.
+  const configured = Number(process.env.ASSISTANT_GLOBAL_LIMIT || 300);
+  const globalLimit = Number.isInteger(configured) && configured > 0 ? Math.min(configured, 300) : 300;
+  if ((await hit("assistant:global")) > globalLimit) {
+    res.status(429).json({ success: false, message: "The assistant is busy. Please try again later." });
+    return;
+  }
+  res.removeHeader("Retry-After");
   next();
 }
