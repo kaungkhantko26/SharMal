@@ -148,7 +148,7 @@ export function Profile() {
         </div>
       )}
       {user?.role === "ADMIN" && (
-        <div className="card list"><Row to="/admin" icon="info" title="Admin dashboard" sub="Security and activity logs" /></div>
+        <div className="card list"><Row to="/admin" icon="info" title="Admin dashboard" sub="Manage listings, agents and activity" /></div>
       )}
       <h2>About and support</h2>
       <div className="card list">

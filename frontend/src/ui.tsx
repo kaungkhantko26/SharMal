@@ -195,7 +195,7 @@ export function ListingCard({ listing, compact }: { listing: Listing; compact?: 
       </div>
       <p className="muted">{listing.township.name} · {t("per month")}</p>
       <div className="listing-foot">
-        <ListingState status={listing.status} checked={listing.lastCheckedAt} />
+        <div className="listing-status"><ListingState status={listing.status} checked={listing.lastCheckedAt} /></div>
         <span className="btn view">{t("View")}</span>
       </div>
     </Link>

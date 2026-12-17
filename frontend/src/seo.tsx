@@ -14,7 +14,7 @@ export const pages: Record<string, [string, string]> = {
 };
 const utilityTitles: Record<string, string> = {
   "/signin": "Sign in", "/signup": "Create an account", "/profile": "Your profile",
-  "/admin": "Admin", "/compare": "Compare rental homes", "/roommates": "Find a roommate",
+  "/admin": "Admin", "/admin/listings": "Listing workspace", "/compare": "Compare rental homes", "/roommates": "Find a roommate",
   "/filters": "Filter rental homes", "/agent-register": "Become an agent", "/nearby": "Rentals near campus or work",
   "/welcome": "Welcome", "/language": "Choose your language", "/forgot-password": "Reset your password", "/reset-password": "Reset your password",
 };

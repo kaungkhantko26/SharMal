@@ -12,8 +12,19 @@ jobs:
   backend:
     name: Backend build and tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      # Placeholder so Prisma can generate its client. The tests don't connect to a database.
+      # Isolated PostgreSQL service for the listing lifecycle integration test.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     defaults:
       run:
@@ -28,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npx prisma migrate deploy
+      - run: npx tsx --test tests/admin-listing.integration.ts
 
   frontend:
     name: Frontend build

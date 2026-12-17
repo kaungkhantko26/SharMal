@@ -72,6 +72,7 @@ export default function App() {
       <Route path="/app/listing/:id/contact" element={<Contact />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/admin" element={<AdminGate />} />
+      <Route path="/admin/listings" element={<AdminGate listings />} />
       <Route path="/nearby" element={<Nearby />} />
       <Route path="/pricing" element={<Pricing />} />
       <Route path="/help" element={<Help />} />

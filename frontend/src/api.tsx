@@ -27,6 +27,7 @@ export interface Listing {
   googleMapsUrl?: string | null;
   nearestBusStop?: string | null;
   status: Status;
+  isSample?: boolean;
   lastCheckedAt?: string | null;
   photos: { id: number; url: string }[];
 }

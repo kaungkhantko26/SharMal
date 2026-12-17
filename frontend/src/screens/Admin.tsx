@@ -95,6 +95,7 @@ export function Admin() {
 
   return (
     <Screen title="Admin" back>
+      <Link className="admin-workspace-link" to="/admin/listings"><span><strong>Listing workspace</strong><small>Create homes, update prices and availability, and repair photo links.</small></span><span aria-hidden="true">→</span></Link>
       <section className={down ? "card health down" : "card health"} role="status">
         <h2>{down ? "Server problem" : data ? "All systems online" : "Checking…"}</h2>
         <p className="muted">

@@ -32,25 +32,24 @@ function Results({ listings, heading }: { listings: Listing[]; heading: string }
   }
   return (
     <>
-      <h2>{t(heading)}</h2>
+      <div className="results-heading"><h2>{t(heading)}</h2><span role="status">{listings.length} {listings.length === 1 ? "home" : "homes"}</span></div>
       <div className="grid">{listings.map((l) => <ListingCard key={l.id} listing={l} />)}</div>
     </>
   );
 }
 
-function Toolbar({ sort, onSort, filtersTo }: { sort: string; onSort: () => void; filtersTo: string }) {
+function Toolbar({ sort, onSort, filtersTo }: { sort: string; onSort: (value: string) => void; filtersTo: string }) {
   const { t } = useLang();
   return (
     <div className="split">
       <Link className="btn outline" to={filtersTo}>{t("Filters")}</Link>
-      <button className="btn soft" onClick={onSort}>
-        {sort === "low" ? "Price: low" : sort === "high" ? "Price: high" : "Sort"}
-      </button>
+      <select className="browse-sort" aria-label="Sort rentals" value={sort} onChange={e => onSort(e.target.value)}>
+        <option value="">Recommended order</option><option value="low">Rent: low to high</option><option value="high">Rent: high to low</option>
+      </select>
     </div>
   );
 }
 
-const nextSort: Record<string, string> = { "": "low", low: "high", high: "" };
 const sorted = (list: Listing[], sort: string) =>
   sort ? [...list].sort((a, b) => (sort === "low" ? 1 : -1) * (a.monthlyRent - b.monthlyRent)) : list;
 
@@ -65,15 +64,15 @@ export function Explore() {
     setParams(next, { replace: true });
   };
 
-  const [q, township, min, max, type, sort] = ["q", "township", "min", "max", "type", "sort"].map(get);
-  const filtered = Boolean(q || township || min || max || type);
+  const [q, township, min, max, type, sort, status] = ["q", "township", "min", "max", "type", "sort", "status"].map(get);
+  const filtered = Boolean(q || township || min || max || type || status);
   const results = sorted(
     listings.filter((l) =>
       matches(l, q) &&
       (!township || l.township.name === township) &&
       (!min || l.monthlyRent >= Number(min)) &&
       (!max || l.monthlyRent <= Number(max)) &&
-      (!type || l.propertyType === type)),
+      (!type || l.propertyType === type) && (!status || l.status === status)),
     sort
   );
   const chips = [township, type && typeLabel[type as keyof typeof typeLabel], min && `From ${min}`, max && `Up to ${max}`].filter(Boolean);
@@ -81,7 +80,8 @@ export function Explore() {
   return (
     <Screen title={filtered ? "Search results" : "Explore housing"}>
       <SearchBox value={q} onChange={(v) => set("q", v)} />
-      <Toolbar sort={sort} onSort={() => set("sort", nextSort[sort] ?? "")} filtersTo={`/filters?${params}`} />
+      <Toolbar sort={sort} onSort={value => set("sort", value)} filtersTo={`/filters?${params}`} />
+      <div className="browse-options"><label>Availability <select value={status} onChange={e => set("status", e.target.value)}><option value="">All listings</option><option value="AVAILABLE">Available</option><option value="PENDING_CONFIRMATION">Needs confirmation</option><option value="RENTED">Rented</option></select></label>{filtered && <button className="clear-search" onClick={() => setParams({})}>Clear all filters</button>}</div>
       {chips.length > 0 && <div className="chips">{chips.map((c) => <span key={c} className="chip">{c}</span>)}</div>}
       <Link className="btn soft compare-link" to="/nearby">{t("Near my uni or work")}</Link>
       <Link className="btn soft compare-link" to="/compare">{t("Compare rooms")}</Link>
@@ -106,7 +106,8 @@ export function Filters() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (invalid) return;
-    const next = new URLSearchParams(Object.entries(f).filter(([, v]) => v));
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(f)) value ? next.set(key, value) : next.delete(key);
     navigate(`/explore?${next}`);
   };
 
@@ -199,7 +200,7 @@ export function TownshipListings() {
   return (
     <Screen title={`${name} listings`} back>
       <SearchBox value={q} onChange={setQ} />
-      <Toolbar sort={sort} onSort={() => setSort(nextSort[sort])} filtersTo={`/filters?township=${encodeURIComponent(name)}`} />
+      <Toolbar sort={sort} onSort={setSort} filtersTo={`/filters?township=${encodeURIComponent(name)}`} />
       {township?.coverage === "LIMITED_LISTINGS" && <Badge status="LIMITED_LISTINGS" />}
       <Results listings={sorted(inTownship.filter((l) => matches(l, q)), sort)} heading={`${name} rentals`} />
     </Screen>

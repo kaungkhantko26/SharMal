@@ -42,3 +42,11 @@ configure `backend/.env` with a reachable PostgreSQL `DATABASE_URL`. Vite forwar
 For production, add the production frontend origin to the Google OAuth client,
 set `GOOGLE_CLIENT_ID` and `FRONTEND_URL` in the backend deployment environment,
 and deploy the pending Prisma migrations before enabling Google sign-in.
+
+## Listing workspace
+
+Upstream [PR #31](https://github.com/dinosovii/SharMal/pull/31) supplies the admin listing APIs. This fork connects them to `/admin/listings`, reachable from the admin dashboard. Only admins can open the workspace or call its APIs. It supports create/edit, availability and review dates, contact consent, HTTPS photo URLs, archive and restore. Contact details still require sign-in, and public collections omit phone numbers.
+
+Unchanged photo fields preserve existing URLs. Replace outdated `/api/photos/...` links with real public HTTPS image URLs to repair missing photos. An empty changed photo field removes saved URLs. The workspace does not fabricate property images or upload files.
+
+The homepage search links directly to township/budget results. Browse supports explicit price sorting, availability filters and result counts. Listing cards use consistent title and status slots so mixed availability labels keep their actions aligned.
