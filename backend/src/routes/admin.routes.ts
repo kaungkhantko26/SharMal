@@ -3,6 +3,16 @@ import { z } from "zod";
 import prisma from "../config/prisma";
 import { getUser } from "../services/auth.service";
 import { logEvent } from "../services/event.service";
+import {
+  createListingSchema,
+  updateListingSchema,
+  listingIdSchema,
+} from "../validators/listing.validator";
+import {
+  getAdminListings,
+  createAdminListing,
+  updateAdminListing,
+} from "../services/admin-listing.service";
 
 const router = Router();
 
@@ -75,6 +85,50 @@ router.post("/reports/:id/resolve", requireAdmin, async (req, res) => {
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);
   const { count } = await prisma.report.updateMany({ where: { id }, data: { resolvedAt: new Date() } });
   res.status(count ? 200 : 404).json({ success: count > 0, data: null });
+});
+
+router.get("/listings", requireAdmin, async (_req, res) => {
+  const listings = await getAdminListings();
+
+  res.status(200).json({
+    success: true,
+    data: listings,
+  });
+});
+
+router.post("/listings", requireAdmin, async (req, res) => {
+  const input = createListingSchema.parse(req.body);
+  const result = await createAdminListing(input);
+
+  if ("message" in result) {
+    return void res.status(result.status).json({
+      success: false,
+      message: result.message,
+    });
+  }
+
+  res.status(result.status).json({
+    success: true,
+    data: result.data,
+  });
+});
+
+router.patch("/listings/:id", requireAdmin, async (req, res) => {
+  const id = listingIdSchema.parse(req.params.id);
+  const input = updateListingSchema.parse(req.body);
+  const result = await updateAdminListing(id, input);
+
+  if ("message" in result) {
+    return void res.status(result.status).json({
+      success: false,
+      message: result.message,
+    });
+  }
+
+  res.status(result.status).json({
+    success: true,
+    data: result.data,
+  });
 });
 
 router.get("/listings/deleted", requireAdmin, async (req, res) => {

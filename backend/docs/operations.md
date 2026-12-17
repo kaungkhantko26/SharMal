@@ -60,3 +60,14 @@ Phone numbers are hidden from other members by default. Owners can see their own
 - Pending agents are hidden from public agent listings and profiles.
 - Admins can reapprove agents through the existing approval endpoint.
 - Run the local database integration test with `npx tsx --test tests/agent-reapproval.integration.ts`.
+
+## Admin listing management
+- GET `/api/admin/listings` — view active listings.
+- POST `/api/admin/listings` — create a real listing.
+- PATCH `/api/admin/listings/:id` — edit an active listing.
+
+Admin only. Changing the contact phone resets consent unless explicitly provided again. Reviewed listings require `lastCheckedAt`. Photos accept HTTPS URLs; omitted photos remain unchanged. Deleted listings must be restored before editing.
+
+Contact details require sign-in as well as consent. Public listing collections never return phone numbers.
+Run the local database integration test with `npx tsx --test tests/admin-listing.integration.ts`.
+
