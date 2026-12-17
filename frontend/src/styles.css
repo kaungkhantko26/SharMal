@@ -1049,3 +1049,57 @@ img.avatar { object-fit: cover; border-radius: 50%; flex: none; }
 @media (prefers-reduced-motion: reduce) { .account-support-grid > a:hover { transform: none; } }
 
 .account-portrait { position: relative; z-index: 1; }
+
+/* Let short pages fill the viewport without stretching their content cards. */
+.page { display: flex; flex-direction: column; }
+.page > main { flex: 1 0 auto; align-content: start; }
+.page > .topbar, .page > .footer, .page > .home-link { flex-shrink: 0; }
+
+/* Keep the browsing journey together: search, three useful filters, then homes. */
+.explore-search-panel { padding: 20px; border: 1px solid #e0e7f3; border-radius: 20px; background: #ffffffeb; box-shadow: 0 8px 30px #213c7005; }
+.explore-search-row { display: flex; align-items: stretch; gap: 12px; }
+.explore-search-row .field[role="search"] { flex: 1; max-width: none; min-width: 0; border-color: #d8e2f0; border-radius: 11px; }
+.explore-more { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 10px 16px; border: 1px solid #d8e2f0; border-radius: 11px; color: #3f5576; font-size: 12px; white-space: nowrap; }
+.explore-more > span { padding: 0 6px; color: var(--brand); background: #e8efff; border-radius: 5px; }
+.explore-quick-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.explore-quick-filters label { display: flex; flex-direction: column; gap: 6px; color: #62718a; font-size: 10px; font-weight: 500; }
+.explore-quick-filters select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid #e1e8f3; border-radius: 10px; background: #f7f9fd; font-size: 12px; color: #314969; }
+.explore-active { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 15px; font-size: 10px; color: #66758b; }
+.explore-active button { border: 0; background: none; color: var(--brand); padding: 4px 0; font-size: 11px; cursor: pointer; }
+.explore-shortcuts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px 24px; }
+.explore-shortcuts a { display: flex; align-items: center; gap: 7px; color: #526987; font-size: 11px; }
+.explore-shortcuts a > span { color: #92a3bb; margin-left: 5px; }
+.rental-disclaimer { color: #66778e; font-size: 11px; line-height: 1.7; }
+.results-heading > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.results-heading > div > span { color: #718098; font-size: 11px; }
+.results-sort { display: flex; align-items: center; gap: 10px; color: #6b7c93; font-size: 11px; }
+.results-sort select { max-width: 200px; min-width: 0; padding: 10px 12px; border: 1px solid #dce5f1; border-radius: 9px; background: #fff; font-size: 11px; color: #344f76; }
+.card.listing.rental-card { display: flex; flex-direction: column; gap: 14px; padding: 12px; height: 100%; border-radius: 18px; }
+.rental-card .picture { height: auto; aspect-ratio: 16 / 9; border-radius: 11px; }
+.rental-copy { display: flex; flex-direction: column; gap: 8px; padding: 0 3px; }
+.rental-location { display: flex; align-items: center; gap: 5px; color: #718098; font-size: 11px; line-height: 18px; }
+.rental-copy h3 { min-height: 42px; font-size: 14px; line-height: 21px; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.rental-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.rental-price strong { color: var(--brand); font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -.03em; }
+.rental-price > span { color: #718098; font-size: 10px; }
+.rental-card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; margin-top: auto; border-top: 1px solid #e4ebf5; padding: 12px 2px 0; }
+.rental-status { display: inline-flex; align-items: center; gap: 5px; color: #6b778a; font-size: 10px; line-height: 1.5; }
+.rental-status i { width: 6px; height: 6px; flex: none; border-radius: 50%; background: #8a97ab; }
+.rental-status.available { color: #347052; }
+.rental-status.available i { background: #4d9a75; }
+.rental-status.pending_confirmation i { background: #c29447; }
+.rental-view { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 36px; padding: 8px 12px; border-radius: 9px; background: var(--brand); color: #fff; font-size: 10px; white-space: nowrap; }
+.rental-card.is-compact .picture { height: 70px; }
+@media (max-width: 600px) {
+  .explore-search-panel { padding: 16px; }
+  .explore-search-row { gap: 8px; }
+  .explore-more { padding-inline: 10px; font-size: 10px; }
+  .explore-more > .icon { width: 15px !important; height: 15px !important; }
+  .explore-quick-filters { gap: 10px; grid-template-columns: 1fr 1fr; }
+  .explore-quick-filters label:last-child { grid-column: 1 / -1; }
+  .explore-shortcuts { justify-content: flex-start; gap: 18px; }
+  .results-heading { align-items: flex-start; }
+  .results-heading > div { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .results-sort { flex-direction: column; align-items: flex-end; gap: 4px; }
+  .results-sort select { max-width: 160px; font-size: 10px; }
+}

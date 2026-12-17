@@ -22,17 +22,19 @@ function SearchBox({ value, onChange, onSubmit }: {
 const matches = (l: Listing, q: string) =>
   `${l.title} ${l.township.name} ${l.ward}`.toLowerCase().includes(q.trim().toLowerCase());
 
-function Results({ listings, heading }: { listings: Listing[]; heading: string }) {
+function Results({ listings, heading, sort, onSort, filtersTo = "/filters" }: {
+  listings: Listing[]; heading: string; sort?: string; onSort?: (value: string) => void; filtersTo?: string;
+}) {
   const { t } = useLang();
   const { loading } = useData();
   if (loading) return <p className="muted center" role="status">Loading rentals…</p>;
   if (!listings.length) {
     return <Empty title="No rentals found" text="Try a different township, monthly budget, or property type."
-      action="Change filters" to="/filters" />;
+      action="Change filters" to={filtersTo} />;
   }
   return (
     <>
-      <div className="results-heading"><h2>{t(heading)}</h2><span role="status">{listings.length} {listings.length === 1 ? "home" : "homes"}</span></div>
+      <div className="results-heading"><div><h2>{t(heading)}</h2><span role="status">{listings.length} {listings.length === 1 ? "home" : "homes"}</span></div>{onSort && <label className="results-sort">{t("Sort by")}<select aria-label="Sort rentals" value={sort ?? ""} onChange={e => onSort(e.target.value)}><option value="">Recommended</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option></select></label>}</div>
       <div className="grid">{listings.map((l) => <ListingCard key={l.id} listing={l} />)}</div>
     </>
   );
@@ -55,7 +57,7 @@ const sorted = (list: Listing[], sort: string) =>
 
 export function Explore() {
   const { t } = useLang();
-  const { listings } = useData();
+  const { listings, townships } = useData();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? "";
   const set = (k: string, v: string) => {
@@ -75,17 +77,23 @@ export function Explore() {
       (!type || l.propertyType === type) && (!status || l.status === status)),
     sort
   );
-  const chips = [township, type && typeLabel[type as keyof typeof typeLabel], min && `From ${min}`, max && `Up to ${max}`].filter(Boolean);
+  const budgets = [150000, 250000, 500000, 1000000];
+  const advanced = [type && typeLabel[type as keyof typeof typeLabel], min && `From ${Number(min).toLocaleString("en-US")} MMK`].filter(Boolean);
 
   return (
-    <Screen title={filtered ? "Search results" : "Explore housing"}>
-      <SearchBox value={q} onChange={(v) => set("q", v)} />
-      <Toolbar sort={sort} onSort={value => set("sort", value)} filtersTo={`/filters?${params}`} />
-      <div className="browse-options"><label>Availability <select value={status} onChange={e => set("status", e.target.value)}><option value="">All listings</option><option value="AVAILABLE">Available</option><option value="PENDING_CONFIRMATION">Needs confirmation</option><option value="RENTED">Rented</option></select></label>{filtered && <button className="clear-search" onClick={() => setParams({})}>Clear all filters</button>}</div>
-      {chips.length > 0 && <div className="chips">{chips.map((c) => <span key={c} className="chip">{c}</span>)}</div>}
-      <Link className="btn soft compare-link" to="/nearby">{t("Near my uni or work")}</Link>
-      <Link className="btn soft compare-link" to="/compare">{t("Compare rooms")}</Link>
-      <Results listings={results} heading={township ? `${township} rentals` : "Yangon rentals"} />
+    <Screen title="Explore housing">
+      <section className="explore-search-panel" aria-label="Find a rental">
+        <div className="explore-search-row"><SearchBox value={q} onChange={value => set("q", value)} /><Link className="explore-more" to={`/filters?${params}`}><Icon name="filter" size={18} />{t("More filters")}{advanced.length > 0 && <span>{advanced.length}</span>}</Link></div>
+        <div className="explore-quick-filters">
+          <label>{t("Township")}<select aria-label="Township" value={township} onChange={e => set("township", e.target.value)}><option value="">All townships</option>{townships.map(tw => <option key={tw.id}>{tw.name}</option>)}</select></label>
+          <label>{t("Monthly budget")}<select aria-label="Monthly budget" value={max} onChange={e => set("max", e.target.value)}><option value="">Any budget</option>{max && !budgets.includes(Number(max)) && <option value={max}>Up to {Number(max).toLocaleString("en-US")} MMK</option>}{budgets.map(n => <option key={n} value={n}>Up to {n.toLocaleString("en-US")} MMK</option>)}</select></label>
+          <label>{t("Availability")}<select aria-label="Availability" value={status} onChange={e => set("status", e.target.value)}><option value="">Any status</option><option value="AVAILABLE">Listed available</option><option value="PENDING_CONFIRMATION">Check with agent</option><option value="RENTED">Rented</option></select></label>
+        </div>
+        {(filtered || advanced.length > 0) && <div className="explore-active"><span>{advanced.join(" · ") || t("Your filters are applied")}</span><button type="button" onClick={() => setParams({})}>{t("Reset search")}</button></div>}
+      </section>
+      <nav className="explore-shortcuts" aria-label="Other ways to find a home"><Link to="/nearby"><Icon name="pin" size={16} />{t("Near campus or work")}<span aria-hidden="true">→</span></Link><Link to="/compare"><Icon name="document" size={16} />{t("Compare homes")}<span aria-hidden="true">→</span></Link></nav>
+      <p className="rental-disclaimer">{t("Availability can change. Confirm with the agent before visiting.")}</p>
+      <Results listings={results} heading={township ? `${township} rentals` : "Homes in Yangon"} sort={sort} onSort={value => set("sort", value)} filtersTo={`/filters?${params}`} />
     </Screen>
   );
 }

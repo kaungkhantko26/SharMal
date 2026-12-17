@@ -186,18 +186,16 @@ export function Picture({ src, alt = "", height, offset = -93 }: {
 
 export function ListingCard({ listing, compact }: { listing: Listing; compact?: boolean }) {
   const { t } = useLang();
+  const label = listing.status === "AVAILABLE" ? "Listed available" : listing.status === "RENTED" ? "Rented" : "Check availability";
   return (
-    <Link to={listingPath(listing.id)} className="card listing">
-      <Picture src={listing.photos[0]?.url} alt={listing.title} height={compact ? 50 : 106} />
-      <div className="listing-head">
+    <Link to={listingPath(listing.id)} className={`card listing rental-card${compact ? " is-compact" : ""}`}>
+      <Picture src={listing.photos[0]?.url} alt={listing.title} height={compact ? 70 : 180} />
+      <div className="rental-copy">
+        <p className="rental-location"><Icon name="pin-muted" size={15} />{listing.township.name} · {t(typeLabel[listing.propertyType])}</p>
         <h3>{listing.title}</h3>
-        <strong>{money(listing.monthlyRent)}</strong>
+        <p className="rental-price"><strong>{money(listing.monthlyRent)}</strong><span>/ {t("month")}</span></p>
       </div>
-      <p className="muted">{listing.township.name} · {t("per month")}</p>
-      <div className="listing-foot">
-        <div className="listing-status"><ListingState status={listing.status} checked={listing.lastCheckedAt} /></div>
-        <span className="btn view">{t("View")}</span>
-      </div>
+      <div className="rental-card-footer"><span className={`rental-status ${listing.status.toLowerCase()}`}><i aria-hidden="true" />{t(label)}</span><span className="rental-view">{t("View home")}<span aria-hidden="true">→</span></span></div>
     </Link>
   );
 }
