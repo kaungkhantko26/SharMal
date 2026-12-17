@@ -108,6 +108,7 @@ function ListingEditor({ initial, onCancel, onSaved }: {
 }
 
 export function AdminListings() {
+  const { refresh } = useData();
   const [active, setActive] = useState<ManagedListing[]>([]);
   const [archived, setArchived] = useState<ManagedListing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -130,6 +131,7 @@ export function AdminListings() {
     setPending(listing.id); setError("");
     try {
       await request(`/api/admin/listings/${listing.id}${restore ? "/restore" : ""}`, restore ? {} : undefined, restore ? "POST" : "DELETE");
+      refresh?.();
       setArchiveTarget(undefined);
       setNotice(restore ? "Listing restored. It is visible to visitors again." : "Listing archived. You can restore it at any time.");
       await load();
@@ -138,6 +140,7 @@ export function AdminListings() {
   };
   const filtered = (view === "active" ? active : archived).filter(l => `${l.title} ${l.township.name} ${l.ward}`.toLowerCase().includes(query.toLowerCase().trim()) && (!status || l.status === status));
   const saved = (listing: ManagedListing) => {
+    refresh?.();
     setActive(current => current.some(l => l.id === listing.id) ? current.map(l => l.id === listing.id ? listing : l) : [listing, ...current]);
     setEditor(undefined); setNotice(`“${listing.title}” saved. Visitors can see the updated listing.`);
   };

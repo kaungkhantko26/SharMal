@@ -50,7 +50,7 @@ const sampleListings = [
 
 const retryDelay = (attempt: number) => Math.min(1000 * 2 ** Math.min(attempt, 5), 30000);
 
-interface Data { listings: Listing[]; townships: Township[]; loading: boolean; offline: boolean }
+interface Data { listings: Listing[]; townships: Township[]; loading: boolean; offline: boolean; refresh?: () => void }
 export const DataContext = createContext<Data>({ listings: [], townships: [], loading: true, offline: false });
 export const useData = () => useContext(DataContext);
 
@@ -149,6 +149,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const propertyRoute = Boolean(useMatch("/app/listing/:id/*"));
   const [data, setData] = useState<Data>({ listings: [], townships: [], loading: true, offline: false });
 
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
   const [wanted, setWanted] = useState(false);
   const loadAll = useCallback(() => setWanted(true), []);
 
@@ -200,11 +202,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", retryWhenVisible);
     };
-  }, [propertyRoute, wanted]);
+  }, [propertyRoute, wanted, revision]);
 
   return (
     <LoadAllContext.Provider value={loadAll}>
-      <DataContext.Provider value={data}>{children}</DataContext.Provider>
+      <DataContext.Provider value={{ ...data, refresh }}>{children}</DataContext.Provider>
     </LoadAllContext.Provider>
   );
 }
