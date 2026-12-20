@@ -7,6 +7,8 @@ async function cleanup() {
 
   console.log(`Expired sessions deleted: ${result.sessions}`);
   console.log(`Expired rate limits deleted: ${result.rateLimits}`);
+  console.log(`Expired password resets deleted: ${result.passwordResetTokens}`);
+  console.log(`Security events older than 30 days deleted: ${result.events}`);
 }
 
 cleanup()

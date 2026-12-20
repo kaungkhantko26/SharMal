@@ -29,7 +29,7 @@ flowchart LR
 - **Database:** Neon PostgreSQL. Runtime uses the intended pooled endpoint (`DATABASE_URL`); migrations prefer `DIRECT_URL` or `DATABASE_URL_UNPOOLED`. Production settings require verification.
 - **Photos:** frontend image files or stored URLs. Cloudinary is not integrated yet. Profile and agent photos are stored as small JPEG data URLs.
 - **CI/CD:** GitHub Actions builds and tests both applications. Production deployment requires verification.
-- **Health:** `/api/health` checks the API process, not database connectivity. UptimeRobot is pending.
+- **Health:** `/api/health` checks liveness; `/api/health/ready` checks the database with a bounded transaction. External monitoring remains pending.
 - **Backups:** backup and restoration procedures are pending verification.
 
 ## Current performance controls
@@ -37,7 +37,7 @@ flowchart LR
 These are the live controls at the current Vercel Singapore + Neon pooled Postgres scale:
 
 - Listing, photo, status, sample, agent-approval, roommate, and report indexes keep filtered reads cheap. See `backend/docs/operations.md`.
-- `GET /api/listings` supports `page`/`limit` (default 24, max 50). The website requests those pages and concatenates them so search, filters, nearby, and compare still see the full public feed.
+- `GET /api/listings` supports `page`/`limit` (default 24, max 50). Explore and township results use server-side filtering/sorting and explicit load-more pages. Some home, count, nearby and comparison callers still aggregate bounded pages; see the verification checklist.
 - Unpaginated `GET /api/agents`, `GET /api/admin/listings`, and `GET /api/admin/listings/deleted` keep the original `{ data }` shape and stop at 100 rows. Callers that send `page` or `limit` receive pagination metadata.
 - Public `GET /api/listings` and `GET /api/townships` use a short CDN cache. Agent, auth, roommate, admin, and listing-detail responses stay `no-store` or `private` so guest phone hiding and account data stay intact.
 - Authenticated requests no longer load `profilePhoto`, `agentPhoto`, or `previousAgentPhoto` unless the response needs them (`/api/auth/me`, profile photo updates, agent views, admin review).
@@ -61,3 +61,9 @@ Adopt a Neon read replica when read traffic or reporting queries contend with wr
 Send public listing, township, and approved-agent reads to the replica. Keep writes, session lookup, admin mutations, reports, and anything that must see the latest phone, consent, or approval state on the primary. Prisma would need a second client or a read-replica URL; migrations stay on the direct primary connection.
 
 Until those conditions appear, keep one pooled primary in `ap-southeast-1` and measure query time, payload size, and cache hit rate before adding replicas.
+
+## Readiness improvements
+
+See [verification checklist](verification-checklist.md) and [revised assessment](backend-assessment-report.md).
+
+Agent edits and moderation share a row lock. Admin mutations and their AdminAudit entries commit together. The public listing serializer explicitly allows fields. Report request quotas use atomic shared counters. Daily cleanup is configured through an authenticated Vercel Cron route, and must be verified after CRON_SECRET is configured in the deployed backend. Production settings and backup recovery are not inferred from local tests.

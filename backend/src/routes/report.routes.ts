@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { limitReports } from "../middlewares/rate-limit.middleware";
 import prisma from "../config/prisma";
 
 const router = Router();
@@ -11,15 +12,9 @@ const reportSchema = z.object({
 });
 
 // Anyone can report a listing, up to 5 times per 15 minutes from one address.
-router.post("/", async (req, res) => {
+router.post("/", limitReports, async (req, res) => {
   const data = reportSchema.parse(req.body);
   const ip = req.ip ?? null;
-  const recent = await prisma.report.count({
-    where: { ip, createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) } },
-  });
-  if (recent >= 5) {
-    return void res.status(429).json({ success: false, message: "Too many reports. Try again later." });
-  }
   if (!(await prisma.listing.findFirst({
     where: { id: data.listingId, deletedAt: null },
     select: { id: true },

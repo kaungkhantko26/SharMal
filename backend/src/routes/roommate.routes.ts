@@ -1,5 +1,6 @@
 import { Request, Response, Router } from "express";
 import { z } from "zod";
+import { readPagination, paginatedBody, paginationQuerySchema } from "../utils/pagination";
 import prisma from "../config/prisma";
 import { getUser } from "../services/auth.service";
 
@@ -26,20 +27,28 @@ const signInFirst = (res: Response) => res.status(401).json({ success: false, me
 router.get("/", async (req, res) => {
   const user = await currentUser(req);
   if (!user) return void signInFirst(res);
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
   const posts = await prisma.roommatePost.findMany({
     include: { user: { select: { name: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 100,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: pagination.skip,
+    take: pagination.take,
   });
-  res.status(200).json({
-    success: true,
-    data: posts.map(({ user: author, userId, phone, ...post }) => ({
+  res.status(200).json(paginatedBody(posts.map(({ user: author, userId, phone, ...post }) => ({
       ...post,
       name: author.name,
       phone: userId === user.id || post.phoneConsent ? phone : null,
       mine: userId === user?.id,
-    })),
-  });
+    })), pagination));
+});
+
+router.get("/me", async (req, res) => {
+  const user = await currentUser(req);
+  if (!user) return void signInFirst(res);
+  const row = await prisma.roommatePost.findUnique({ where: { userId: user.id }, include: { user: { select: { name: true } } } });
+  if (!row) return void res.json({ success: true, data: null });
+  const { user: author, userId, ...post } = row;
+  res.json({ success: true, data: { ...post, name: author.name, mine: true } });
 });
 
 // Creates your post, or replaces the one you already have.

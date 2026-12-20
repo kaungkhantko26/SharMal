@@ -332,6 +332,11 @@ test("admin listing creation, updates, privacy and lifecycle", async () => {
 
     assert.equal(finalListing?.monthlyRent, 200000);
     assert.equal(finalListing?.deletedAt, null);
+    const audit = await prisma.adminAudit.findMany({ where: { targetType: "Listing", targetId: id } });
+    const actions = new Set(audit.map(row => row.action));
+    for (const action of ["LISTING_CREATE", "LISTING_UPDATE", "LISTING_DELETE", "LISTING_RESTORE"]) assert.ok(actions.has(action));
+    assert.ok(audit.every(row => userIds.includes(row.actorId)));
+
 
   } finally {
     try {
@@ -360,6 +365,8 @@ test("admin listing creation, updates, privacy and lifecycle", async () => {
           detail: { contains: key },
         },
       });
+
+      await prisma.adminAudit.deleteMany({ where: { actorId: { in: userIds } } });
 
       await prisma.session.deleteMany({
         where: { userId: { in: userIds } },

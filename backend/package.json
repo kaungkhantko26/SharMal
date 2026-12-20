@@ -10,7 +10,8 @@
     "seed": "tsx prisma/seed.ts",
     "deploy:db": "prisma generate && prisma migrate deploy",
     "make-admin": "tsx scripts/make-admin.ts",
-    "cleanup": "tsx scripts/cleanup.ts"
+    "cleanup": "tsx scripts/cleanup.ts",
+    "test:integration": "tsx --test tests/*.integration.ts"
   },
   "keywords": [],
   "author": "",

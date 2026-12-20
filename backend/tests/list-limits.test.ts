@@ -100,6 +100,13 @@ test("agent and admin lists support pagination and keep a safety cap", async () 
 
     const headers = { Authorization: `Bearer ${adminToken}` };
 
+    const adminAgents = await fetch(base + "/api/admin/agents?page=2&limit=2", { headers });
+    assert.equal(adminAgents.status, 200);
+    const agentPage = await adminAgents.json();
+    assert.equal(agentPage.data[0].id, 3);
+    assert.equal(agentPage.pagination.hasMore, false);
+    assert.equal((await fetch(base + "/api/admin/agents")).status, 401);
+
     const adminList = await fetch(base + "/api/admin/listings", { headers });
     assert.equal(adminList.status, 200);
     assert.equal(adminList.headers.get("cache-control"), "no-store");

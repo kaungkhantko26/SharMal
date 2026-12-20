@@ -81,8 +81,8 @@ test("listing pagination preserves filters, privacy and compatibility", async ()
 
     assert.equal(legacy.count, 3);
     assert.equal(legacy.pagination, undefined);
-    assert.equal(queries[0].take, undefined);
-    assert.equal(queries[0].skip, undefined);
+    assert.equal(queries[0].take, 100);
+    assert.equal(queries[0].skip, 0);
 
     // First page.
     const first = await request("?page=1&limit=2");

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { useData } from "../api";
-import { request, useAuth, type User } from "../auth";
+import { request, requestPage, useAuth, type User } from "../auth";
 import { useLang } from "../i18n";
 import { Avatar, Empty, Icon, Screen, money } from "../ui";
 
@@ -105,6 +105,9 @@ export function Roommates() {
 function RoommateBoard({ user }: { user: User }) {
   const { t } = useLang();
   const { townships } = useData();
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(noFilters);
@@ -114,7 +117,11 @@ function RoommateBoard({ user }: { user: User }) {
 
   const load = useCallback(async () => {
     try {
-      setPosts(await request("/api/roommates"));
+      const first = await requestPage<Post>("/api/roommates", 1);
+      const own = await request("/api/roommates/me");
+      setPosts(own && !first.data.some(p => p.mine) ? [own, ...first.data] : first.data);
+      setPage(1);
+      setHasMore(first.pagination.hasMore);
       setError("");
     } catch (e) {
       setPosts([]);
@@ -125,6 +132,16 @@ function RoommateBoard({ user }: { user: User }) {
   useEffect(() => {
     load();
   }, [load]);
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const next = await requestPage<Post>("/api/roommates", page + 1);
+      setPosts(previous => [...(previous ?? []), ...next.data.filter(row => !(previous ?? []).some(p => p.id === row.id))]);
+      setPage(p => p + 1); setHasMore(next.pagination.hasMore); setError("");
+    } catch (error) { setError((error as Error).message); }
+    finally { setLoadingMore(false); }
+  };
 
   const mine = posts?.find((p) => p.mine);
   const score = (p: Post) => (mine && !p.mine ? matchScore(mine, p) : 0);
@@ -265,6 +282,7 @@ function RoommateBoard({ user }: { user: User }) {
         </div>
       )}
 
+      {hasMore && <button className="btn outline" disabled={loadingMore} onClick={loadMore}>{loadingMore ? "Loading…" : "Load more roommate posts"}</button>}
       {!posts && <p className="muted center" role="status">Loading…</p>}
       {posts && !shown.length && !error && (
         <div className="card"><p className="muted center">{posts.length ? "No posts match these filters." : "No roommate posts yet. Be the first."}</p></div>

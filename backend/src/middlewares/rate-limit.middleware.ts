@@ -8,7 +8,7 @@ const WINDOW_MS = 15 * 60 * 1000;
 const localHits = new Map<string, { count: number; resetAt: number }>();
 
 // Counts one attempt and returns the total in the current window, in a single atomic query.
-async function hit(value: string) {
+export async function hit(value: string) {
   if (isLocalDemoMode()) {
     const now = Date.now();
     const current = localHits.get(value);
@@ -74,5 +74,14 @@ export async function limitAssistant(req: Request, res: Response, next: NextFunc
     return;
   }
   res.removeHeader("Retry-After");
+  next();
+}
+
+// Atomic across all API instances; invalid requests still consume an attempt.
+export async function limitReports(req: Request, res: Response, next: NextFunction) {
+  if (await hit(`reports:${req.ip ?? "unknown"}`) > 5) {
+    res.set("Retry-After", String(WINDOW_MS / 1000));
+    return void res.status(429).json({ success: false, message: "Too many reports. Try again later." });
+  }
   next();
 }

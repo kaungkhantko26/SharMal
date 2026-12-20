@@ -1,7 +1,7 @@
 import { listingPath } from "../paths";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { request, requestAll, useAuth } from "../auth";
+import { request, requestAll, requestPage, useAuth } from "../auth";
 import { useLang } from "../i18n";
 import { Avatar, ConfirmDialog, Empty, Screen } from "../ui";
 
@@ -63,6 +63,8 @@ const hasReview = (agent: AgentRow) => agent.previousAgentPhone !== null || agen
 export function Admin() {
   const { t } = useLang();
   const { user } = useAuth();
+  const [agentPage, setAgentPage] = useState(1);
+  const [moreAgents, setMoreAgents] = useState(false);
   const [data, setData] = useState<Overview | null>(null);
   const [deleted, setDeleted] = useState<DeletedListing[] | null>(null);
   const [down, setDown] = useState("");
@@ -74,18 +76,20 @@ export function Admin() {
 
   const load = useCallback(async () => {
     try {
-      const [overview, removed] = await Promise.all([
+      const [overview, removed, agents] = await Promise.all([
         request("/api/admin/overview"),
         requestAll<DeletedListing>("/api/admin/listings/deleted"),
+        requestPage<AgentRow>("/api/admin/agents", agentPage),
       ]);
-      setData(overview);
+      setData({ ...overview, agents: agents.data });
+      setMoreAgents(agents.pagination.hasMore);
       setDeleted(removed);
       setDown("");
     } catch (e) {
       setDown((e as Error).message);
     }
     setChecked(new Date());
-  }, []);
+  }, [agentPage]);
 
   // Refresh every 30 seconds while the page is open.
   useEffect(() => {
@@ -211,6 +215,7 @@ export function Admin() {
           </div>
 
           <h2>{t("Agents")}</h2>
+          <div className="split"><button className="btn outline" disabled={agentPage === 1 || busy} onClick={() => setAgentPage(p => p - 1)}>{t("Previous")}</button><span>{t("Page")} {agentPage}</span><button className="btn outline" disabled={!moreAgents || busy} onClick={() => setAgentPage(p => p + 1)}>{t("Next")}</button></div>
           <div className="card log">
             {data.agents.map((agent) => {
               const review = hasReview(agent);

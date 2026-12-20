@@ -1,3 +1,4 @@
+import { useListingSearch } from "../useListingSearch";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useData, type Listing } from "../api";
@@ -19,15 +20,12 @@ function SearchBox({ value, onChange, onSubmit }: {
   );
 }
 
-const matches = (l: Listing, q: string) =>
-  `${l.title} ${l.township.name} ${l.ward}`.toLowerCase().includes(q.trim().toLowerCase());
-
-function Results({ listings, heading, sort, onSort, filtersTo = "/filters" }: {
-  listings: Listing[]; heading: string; sort?: string; onSort?: (value: string) => void; filtersTo?: string;
+function Results({ listings, heading, sort, onSort, filtersTo = "/filters", pending }: {
+  listings: Listing[]; heading: string; sort?: string; onSort?: (value: string) => void; filtersTo?: string; pending?: boolean;
 }) {
   const { t } = useLang();
   const { loading } = useData();
-  if (loading) return <p className="muted center" role="status">Loading rentals…</p>;
+  if (pending ?? loading) return <p className="muted center" role="status">Loading rentals…</p>;
   if (!listings.length) {
     return <Empty title="No rentals found" text="Try a different township, monthly budget, or property type."
       action="Change filters" to={filtersTo} />;
@@ -52,12 +50,9 @@ function Toolbar({ sort, onSort, filtersTo }: { sort: string; onSort: (value: st
   );
 }
 
-const sorted = (list: Listing[], sort: string) =>
-  sort ? [...list].sort((a, b) => (sort === "low" ? 1 : -1) * (a.monthlyRent - b.monthlyRent)) : list;
-
 export function Explore() {
   const { t } = useLang();
-  const { listings, townships } = useData();
+  const { townships } = useData();
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? "";
   const set = (k: string, v: string) => {
@@ -68,15 +63,12 @@ export function Explore() {
 
   const [q, township, min, max, type, sort, status] = ["q", "township", "min", "max", "type", "sort", "status"].map(get);
   const filtered = Boolean(q || township || min || max || type || status);
-  const results = sorted(
-    listings.filter((l) =>
-      matches(l, q) &&
-      (!township || l.township.name === township) &&
-      (!min || l.monthlyRent >= Number(min)) &&
-      (!max || l.monthlyRent <= Number(max)) &&
-      (!type || l.propertyType === type) && (!status || l.status === status)),
-    sort
-  );
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries({ q, township, minRent: min, maxRent: max, propertyType: type, sort, status })) {
+    if (value) query.set(key, value);
+  }
+  const search = useListingSearch(query.toString());
+  const results = search.listings;
   const budgets = [150000, 250000, 500000, 1000000];
   const advanced = [type && typeLabel[type as keyof typeof typeLabel], min && `From ${Number(min).toLocaleString("en-US")} MMK`].filter(Boolean);
 
@@ -93,7 +85,9 @@ export function Explore() {
       </section>
       <nav className="explore-shortcuts" aria-label="Other ways to find a home"><Link to="/nearby"><Icon name="pin" size={16} />{t("Near campus or work")}<span aria-hidden="true">→</span></Link><Link to="/compare"><Icon name="document" size={16} />{t("Compare homes")}<span aria-hidden="true">→</span></Link></nav>
       <p className="rental-disclaimer">{t("Availability can change. Confirm with the agent before visiting.")}</p>
-      <Results listings={results} heading={township ? `${township} rentals` : "Homes in Yangon"} sort={sort} onSort={value => set("sort", value)} filtersTo={`/filters?${params}`} />
+      <Results pending={search.loading && !results.length} listings={results} heading={township ? `${township} rentals` : "Homes in Yangon"} sort={sort} onSort={value => set("sort", value)} filtersTo={`/filters?${params}`} />
+      {search.error && <div className="notice" role="alert">{search.error}<button className="btn outline" onClick={search.retry}>Try again</button></div>}
+      {search.hasMore && <button className="btn outline" disabled={search.loading} onClick={search.loadMore}>{t(search.loading ? "Loading…" : "Load more rentals")}</button>}
     </Screen>
   );
 }
@@ -189,13 +183,16 @@ export function Townships() {
 
 export function TownshipListings() {
   const { name = "" } = useParams();
-  const { listings, townships, loading } = useData();
+  const { townships } = useData();
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("");
   const township = townships.find((tw) => tw.name === name);
-  const inTownship = listings.filter((l) => l.township.name === name);
+  const query = new URLSearchParams({ township: name, ...(q ? { q } : {}), ...(sort ? { sort } : {}) });
+  const search = useListingSearch(query.toString());
+  const inTownship = search.listings;
+  const loading = search.loading;
 
-  if (!loading && !inTownship.length) {
+  if (!loading && !search.error && !inTownship.length) {
     return (
       <Screen title="Township coverage" back>
         <Empty title="Listings coming soon"
@@ -210,7 +207,9 @@ export function TownshipListings() {
       <SearchBox value={q} onChange={setQ} />
       <Toolbar sort={sort} onSort={setSort} filtersTo={`/filters?township=${encodeURIComponent(name)}`} />
       {township?.coverage === "LIMITED_LISTINGS" && <Badge status="LIMITED_LISTINGS" />}
-      <Results listings={sorted(inTownship.filter((l) => matches(l, q)), sort)} heading={`${name} rentals`} />
+      <Results pending={loading && !inTownship.length} listings={inTownship} heading={`${name} rentals`} />
+      {search.error && <div className="notice" role="alert">{search.error}<button className="btn outline" onClick={search.retry}>Try again</button></div>}
+      {search.hasMore && <button className="btn outline" disabled={loading} onClick={search.loadMore}>{loading ? "Loading…" : "Load more rentals"}</button>}
     </Screen>
   );
 }

@@ -2,6 +2,8 @@ import { NextFunction, Request, Response, Router } from "express";
 import { z } from "zod";
 import prisma from "../config/prisma";
 import { getUser } from "../services/auth.service";
+import { reviewAgent } from "../services/agent-review.service";
+import { recordAudit } from "../services/audit.service";
 import { logEvent } from "../services/event.service";
 import {
   createListingSchema,
@@ -32,6 +34,7 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
     res.status(403).json({ success: false, message: "Admins only." });
     return;
   }
+  res.locals.auditActor = { actorId: user.id, ip: req.ip };
   next();
 }
 
@@ -41,8 +44,6 @@ router.get("/overview", requireAdmin, async (req, res) => {
   const databaseMs = Date.now() - started;
 
   const day = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  // Events are kept for 30 days.
-  await prisma.event.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } } });
 
   const [grouped, events, users, listings, agents, reports] = await Promise.all([
     prisma.event.groupBy({ by: ["type"], where: { createdAt: { gte: day } }, _count: { _all: true } }),
@@ -61,7 +62,8 @@ router.get("/overview", requireAdmin, async (req, res) => {
         previousAgentPhone: true,
         previousAgentPhoto: true,
       },
-      orderBy: [{ agentApproved: "asc" }, { createdAt: "desc" }],
+      orderBy: [{ agentApproved: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+      take: 25,
     }),
     prisma.report.findMany({
       where: { resolvedAt: null },
@@ -81,8 +83,30 @@ router.get("/overview", requireAdmin, async (req, res) => {
       reports,
       last24h: Object.fromEntries(grouped.map((g) => [g.type, g._count._all])),
       events,
+      agentsLimited: agents.length === 25,
     },
   });
+});
+
+router.get("/agents", requireAdmin, async (req, res) => {
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
+  const agents = await prisma.user.findMany({
+    where: { agentPhone: { not: null } },
+    select: { id: true, name: true, email: true, agentPhone: true, agentPhoto: true,
+      agentApproved: true, previousAgentPhone: true, previousAgentPhoto: true },
+    orderBy: [{ agentApproved: "asc" }, { createdAt: "desc" }, { id: "desc" }],
+    skip: pagination.skip, take: pagination.take,
+  });
+  res.json(paginatedBody(agents, pagination));
+});
+
+router.get("/audit", requireAdmin, async (req, res) => {
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
+  const rows = await prisma.adminAudit.findMany({
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    skip: pagination.skip, take: pagination.take,
+  });
+  res.json(paginatedBody(rows, pagination));
 });
 
 router.post("/agents/:id", requireAdmin, async (req, res) => {
@@ -92,41 +116,17 @@ router.post("/agents/:id", requireAdmin, async (req, res) => {
     revert: z.boolean().optional(),
   }).parse(req.body);
 
-  // Rejecting a phone or photo update puts the last approved profile back.
-  if (!approved && revert) {
-    const agent = await prisma.user.findFirst({
-      where: { id, agentPhone: { not: null } },
-      select: { previousAgentPhone: true, previousAgentPhoto: true },
-    });
-    if (!agent) return void res.status(404).json({ success: false });
-    if (agent.previousAgentPhone !== null || agent.previousAgentPhoto !== null) {
-      await prisma.user.update({
-        where: { id },
-        data: {
-          ...(agent.previousAgentPhone !== null ? { agentPhone: agent.previousAgentPhone } : {}),
-          agentPhoto: agent.previousAgentPhoto,
-          agentApproved: true,
-          previousAgentPhone: null,
-          previousAgentPhoto: null,
-        },
-      });
-      return void res.status(200).json({ success: true });
-    }
-  }
-
-  const { count } = await prisma.user.updateMany({
-    where: { id, agentPhone: { not: null } },
-    data: {
-      agentApproved: approved,
-      ...(approved ? { previousAgentPhone: null, previousAgentPhoto: null } : {}),
-    },
-  });
-  res.status(count ? 200 : 404).json({ success: count > 0 });
+  const found = await reviewAgent(id, approved, revert ?? false, res.locals.auditActor);
+  res.status(found ? 200 : 404).json({ success: found });
 });
 
 router.post("/reports/:id/resolve", requireAdmin, async (req, res) => {
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);
-  const { count } = await prisma.report.updateMany({ where: { id }, data: { resolvedAt: new Date() } });
+  const count = await prisma.$transaction(async tx => {
+    const result = await tx.report.updateMany({ where: { id }, data: { resolvedAt: new Date() } });
+    if (result.count) await recordAudit(tx, res.locals.auditActor, "REPORT_RESOLVE", "Report", id);
+    return result.count;
+  });
   res.status(count ? 200 : 404).json({ success: count > 0, data: null });
 });
 
@@ -142,7 +142,7 @@ router.get("/listings", requireAdmin, async (req, res) => {
 
 router.post("/listings", requireAdmin, async (req, res) => {
   const input = createListingSchema.parse(req.body);
-  const result = await createAdminListing(input);
+  const result = await createAdminListing(input, res.locals.auditActor);
 
   if ("message" in result) {
     return void res.status(result.status).json({
@@ -160,7 +160,7 @@ router.post("/listings", requireAdmin, async (req, res) => {
 router.patch("/listings/:id", requireAdmin, async (req, res) => {
   const id = listingIdSchema.parse(req.params.id);
   const input = updateListingSchema.parse(req.body);
-  const result = await updateAdminListing(id, input);
+  const result = await updateAdminListing(id, input, res.locals.auditActor);
 
   if ("message" in result) {
     return void res.status(result.status).json({
@@ -191,9 +191,13 @@ router.get("/listings/deleted", requireAdmin, async (req, res) => {
 router.delete("/listings/:id", requireAdmin, async (req, res) => {
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);
 
-  const { count } = await prisma.listing.updateMany({
-    where: { id, deletedAt: null },
-    data: { deletedAt: new Date() },
+  const count = await prisma.$transaction(async tx => {
+    const result = await tx.listing.updateMany({
+      where: { id, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    if (result.count) await recordAudit(tx, res.locals.auditActor, "LISTING_DELETE", "Listing", id);
+    return result.count;
   });
 
   res.status(count ? 200 : 404).json({ success: count > 0 });
@@ -202,9 +206,13 @@ router.delete("/listings/:id", requireAdmin, async (req, res) => {
 router.post("/listings/:id/restore", requireAdmin, async (req, res) => {
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);
 
-  const { count } = await prisma.listing.updateMany({
-    where: { id, deletedAt: { not: null } },
-    data: { deletedAt: null },
+  const count = await prisma.$transaction(async tx => {
+    const result = await tx.listing.updateMany({
+      where: { id, deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+    if (result.count) await recordAudit(tx, res.locals.auditActor, "LISTING_RESTORE", "Listing", id);
+    return result.count;
   });
 
   res.status(count ? 200 : 404).json({ success: count > 0 });
