@@ -1,7 +1,7 @@
 import { listingId, listingPath } from "../paths";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useData, useListing, type Listing } from "../api";
+import { getAllListings, useData, useListing, type Listing } from "../api";
 import { request, useAuth } from "../auth";
 import { useLang } from "../i18n";
 import { ReportListing } from "./Report";
@@ -43,9 +43,8 @@ function Suggestions({ current }: { current: Listing }) {
   useEffect(() => {
     if (!loading) return;
     const controller = new AbortController();
-    fetch(`/api/listings?township=${encodeURIComponent(township)}`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then(({ data }) => setNearby(data))
+    getAllListings(`township=${encodeURIComponent(township)}`, controller.signal)
+      .then(setNearby)
       .catch(() => {});
     return () => controller.abort();
   }, [loading, township]);

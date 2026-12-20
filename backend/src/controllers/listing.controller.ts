@@ -41,6 +41,11 @@ export async function getListings(
       ? listings.slice(0, limit)
       : listings;
 
+    // Public listing cards never include auth- or admin-specific fields.
+    res.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+    );
     res.status(200).json({
       success: true,
       count: data.length,

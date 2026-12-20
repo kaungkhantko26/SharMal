@@ -122,13 +122,20 @@ test('local demo mode serves listings and assistant without PostgreSQL', async (
   try {
     const listingsResponse = await fetch(base + '/api/listings');
     assert.equal(listingsResponse.status, 200);
+    assert.equal(
+      listingsResponse.headers.get('cache-control'),
+      'public, max-age=0, s-maxage=30, stale-while-revalidate=60'
+    );
     const listings = (await listingsResponse.json()).data;
     assert.equal(listings.length, 4);
     assert.equal(listings[0].contactPhone, null);
 
     const filteredResponse = await fetch(base + '/api/listings?township=Hlaing&propertyType=ROOM');
     assert.equal(filteredResponse.status, 200);
-    assert.equal(filteredResponse.headers.get('cache-control'), 'no-store');
+    assert.equal(
+      filteredResponse.headers.get('cache-control'),
+      'public, max-age=0, s-maxage=30, stale-while-revalidate=60'
+    );
     assert.deepEqual((await filteredResponse.json()).data.map((listing: { id: number }) => listing.id), [4]);
 
     const townshipsResponse = await fetch(base + '/api/townships');

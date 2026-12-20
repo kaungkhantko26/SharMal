@@ -89,6 +89,15 @@ Run the local database integration test with `npx tsx --test tests/admin-listing
 ## Database indexing
 Listing sorting and photo lookups use dedicated indexes. A local benchmark with 30,000 simulated listings and 90,000 photos reduced paginated listing query time from 8.766 ms to 0.030 ms and photo query time from 8.593 ms to 0.030 ms.
 
+Apply migration `20261220120000_add_query_indexes` with `npm run deploy:db` before relying on the newer filters. It adds:
+
+- `Listing.status` and `Listing.isSample`
+- `User.agentApproved`
+- `RoommatePost.createdAt`
+- `Report.resolvedAt` and `Report(ip, createdAt)`
+
+These indexes are additive and do not rewrite existing rows.
+
 ## Production performance
 - Dec 18: All 25 sequential API requests returned HTTP 200, averaging 369 ms.
 - Pagination reduced the tested response size from 4,303 to 1,528 bytes.
@@ -100,10 +109,25 @@ Listing sorting and photo lookups use dedicated indexes. A local benchmark with 
 - Default page: 1; default limit: 24; maximum page: 10000; maximum limit: 50.
 - `count` is the number of returned listings. `pagination.hasMore` indicates another page is available.
 - Requests without pagination parameters remain unchanged.
+- The website requests `/api/listings` with `page` and `limit=50` and follows `hasMore` so Explore, township counts, nearby, compare, and the assistant still see the full public feed.
+
+## Other list caps
+- GET `/api/agents`, GET `/api/admin/listings`, and GET `/api/admin/listings/deleted` accept the same optional `page` and `limit`.
+- Requests without pagination parameters keep `{ success, data }` and return at most 100 rows.
+- Paginated requests return `count` and `pagination.hasMore`. The public agent list and admin deleted-listing view follow those pages.
+
+## Session lookup
+Authenticated requests load session identity and role without `profilePhoto`, `agentPhoto`, or `previousAgentPhoto`. `GET /api/auth/me` still returns the profile photo and the same agent approval state. Agent profile views and admin review still load the photo columns they display.
 
 ## API caching
 - Township responses use CDN caching for 30 seconds, with a 60-second background revalidation window.
+- Public `GET /api/listings` uses the same policy: `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`. The feed is the same for every caller, hides contact numbers unless `contactConsent` is set, and does not include auth- or admin-only fields.
+- `GET /api/listings/:id` stays `no-store` so a hide, restore, or edit is visible immediately.
+- `GET /api/agents` and `GET /api/agents/:id` stay `no-store` / `private` so guest phone hiding remains intact.
 - Other API responses default to `no-store` to preserve freshness and privacy.
+
+## Future scaling
+Redis caching and Neon read replicas are documented in `backend/docs/architecture.md`. They stay deferred while Singapore Vercel functions, pooled Neon, indexes, pagination, and short CDN caching cover the current load.
 
 ## Demo readiness — December 18, 2026
 

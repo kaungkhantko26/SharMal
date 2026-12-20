@@ -1,7 +1,7 @@
 import { listingPath } from "../paths";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { request, useAuth } from "../auth";
+import { request, requestAll, useAuth } from "../auth";
 import { useLang } from "../i18n";
 import { Avatar, ConfirmDialog, Empty, Screen } from "../ui";
 
@@ -76,7 +76,7 @@ export function Admin() {
     try {
       const [overview, removed] = await Promise.all([
         request("/api/admin/overview"),
-        request("/api/admin/listings/deleted"),
+        requestAll<DeletedListing>("/api/admin/listings/deleted"),
       ]);
       setData(overview);
       setDeleted(removed);

@@ -41,7 +41,10 @@ test("listing pagination preserves filters, privacy and compatibility", async ()
   async function request(query = "") {
     const response = await fetch(base + query);
     assert.equal(response.status, 200);
-    assert.match(response.headers.get("cache-control")!, /no-store/);
+    assert.equal(
+      response.headers.get("cache-control"),
+      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+    );
     return response.json();
   }
 

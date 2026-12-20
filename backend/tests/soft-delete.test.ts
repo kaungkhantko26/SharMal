@@ -100,7 +100,10 @@ test("listing soft delete, restore and admin permissions", async () => {
 
     const feed = await fetch(base + "/api/listings");
     assert.equal(feed.status, 200);
-    assert.equal(feed.headers.get("cache-control"), "no-store");
+    assert.equal(
+      feed.headers.get("cache-control"),
+      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+    );
     assert.equal((await feed.json()).count, 0);
 
     // Deleted listings cannot receive new reports.

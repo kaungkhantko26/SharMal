@@ -85,7 +85,9 @@ app.use("/api/assistant", (req, res, next) => {
 
 app.use("/api/agents", agentRoutes);
 
-// Listing changes must be reflected immediately.
+// Listing detail stays uncached so a hide, restore or edit is visible immediately.
+// The public listing feed overrides this with a short CDN cache after confirming
+// the response is not personalized.
 app.use("/api/listings", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();

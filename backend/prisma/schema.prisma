@@ -76,6 +76,8 @@ model Listing {
   @@index([propertyType])
   @@index([deletedAt])
   @@index([createdAt, id])
+  @@index([status])
+  @@index([isSample])
 }
 
 model Photo {
@@ -110,6 +112,8 @@ model User {
   sessions     Session[]
   passwordResetTokens PasswordResetToken[]
   roommatePost RoommatePost?
+
+  @@index([agentApproved])
 }
 
 model Session {
@@ -166,6 +170,8 @@ model RoommatePost {
   phone        String
   phoneConsent Boolean  @default(false)
   createdAt    DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // A visitor flagging a wrong or misleading listing. Admins resolve them.
@@ -178,4 +184,7 @@ model Report {
   ip         String?
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
+
+  @@index([resolvedAt])
+  @@index([ip, createdAt])
 }

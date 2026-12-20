@@ -2,6 +2,11 @@ import { Request, Router } from "express";
 import { z } from "zod";
 import prisma from "../config/prisma";
 import { getUser } from "../services/auth.service";
+import {
+  paginatedBody,
+  paginationQuerySchema,
+  readPagination,
+} from "../utils/pagination";
 
 const router = Router();
 
@@ -46,12 +51,15 @@ router.get("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Vary", "Authorization");
   const user = await currentUser(req);
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
   const agents = await prisma.user.findMany({
     where: { agentApproved: true, agentPhone: { not: null } },
     select: profile,
     orderBy: { name: "asc" },
+    skip: pagination.skip,
+    take: pagination.take,
   });
-  res.status(200).json({ success: true, data: agents.map((agent) => withPhone(agent, user)) });
+  res.status(200).json(paginatedBody(agents.map((agent) => withPhone(agent, user)), pagination));
 });
 
 router.all("/me", (req, res, next) => {

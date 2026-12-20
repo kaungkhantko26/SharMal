@@ -11,6 +11,28 @@ type PublicUserFields = Pick<User, "id" | "name" | "email" | "role" | "agentPhon
   previousAgentPhone?: string | null;
   previousAgentPhoto?: string | null;
 };
+type SessionUserFields = Omit<PublicUserFields, "profilePhoto"> & {
+  profilePhoto?: string | null;
+};
+
+// Authenticated requests only need identity and role. Photo columns stay unloaded
+// unless the caller is returning the signed-in profile.
+const sessionUserSelect = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  agentPhone: true,
+  agentApproved: true,
+  googleId: true,
+  previousAgentPhone: true,
+} as const;
+
+const profileUserSelect = {
+  ...sessionUserSelect,
+  profilePhoto: true,
+  previousAgentPhoto: true,
+} as const;
 type DemoUser = PublicUserFields & { passwordHash: string };
 type DemoSession = { userId: number; expiresAt: Date };
 type DemoPasswordReset = { userId: number; expiresAt: Date };
@@ -41,7 +63,7 @@ async function verifyPassword(password: string, stored: string) {
 // Only a hash of each session token is stored.
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-const toPublicUser = (user: PublicUserFields) => ({
+const toPublicUser = (user: SessionUserFields) => ({
   id: user.id,
   name: user.name,
   email: user.email,
@@ -53,7 +75,7 @@ const toPublicUser = (user: PublicUserFields) => ({
       : user.previousAgentPhone || user.previousAgentPhoto
         ? "PENDING_REAPPROVAL"
         : "PENDING",
-  profilePhoto: user.profilePhoto,
+  profilePhoto: user.profilePhoto ?? null,
   googleLinked: Boolean(user.googleId),
 });
 
@@ -229,7 +251,7 @@ export async function linkGoogleAccount(userId: number, profile: GoogleProfile):
   }
 }
 
-export async function getUser(token: string) {
+async function lookupSessionUser(token: string, includePhotos: boolean) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
   if (isLocalDemoMode()) {
     const session = demoSessions.get(hashToken(token));
@@ -240,10 +262,21 @@ export async function getUser(token: string) {
 
   const session = await prisma.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: true },
+    select: {
+      expiresAt: true,
+      user: { select: includePhotos ? profileUserSelect : sessionUserSelect },
+    },
   });
   if (!session || session.expiresAt < new Date()) return null;
   return toPublicUser(session.user);
+}
+
+export async function getUser(token: string) {
+  return lookupSessionUser(token, false);
+}
+
+export async function getUserProfile(token: string) {
+  return lookupSessionUser(token, true);
 }
 
 export async function logout(token: string) {

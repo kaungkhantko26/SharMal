@@ -44,6 +44,31 @@ export async function request(url: string, body?: object, method = body ? "POST"
   return json.data;
 }
 
+// Load every page from a capped or paginated list endpoint.
+export async function requestAll<T>(url: string): Promise<T[]> {
+  const items: T[] = [];
+  for (let page = 1; page <= 200; page++) {
+    const saved = token.get();
+    const sep = url.includes("?") ? "&" : "?";
+    let res: Response;
+    try {
+      res = await fetch(`${url}${sep}page=${page}&limit=50`, {
+        headers: saved ? { Authorization: `Bearer ${saved}` } : undefined,
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch {
+      throw new Error("Can’t reach the server. Try again.");
+    }
+    const json = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw Object.assign(new Error(json?.message ?? "Something went wrong. Try again."), { status: res.status });
+    }
+    items.push(...((json?.data ?? []) as T[]));
+    if (!json?.pagination?.hasMore) break;
+  }
+  return items;
+}
+
 interface Auth {
   user: User | null;
   /** True while a saved session is still being checked. */

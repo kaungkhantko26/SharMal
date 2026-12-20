@@ -13,6 +13,11 @@ import {
   createAdminListing,
   updateAdminListing,
 } from "../services/admin-listing.service";
+import {
+  paginatedBody,
+  paginationQuerySchema,
+  readPagination,
+} from "../utils/pagination";
 
 const router = Router();
 
@@ -125,13 +130,14 @@ router.post("/reports/:id/resolve", requireAdmin, async (req, res) => {
   res.status(count ? 200 : 404).json({ success: count > 0, data: null });
 });
 
-router.get("/listings", requireAdmin, async (_req, res) => {
-  const listings = await getAdminListings();
-
-  res.status(200).json({
-    success: true,
-    data: listings,
+router.get("/listings", requireAdmin, async (req, res) => {
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
+  const listings = await getAdminListings({
+    skip: pagination.skip,
+    take: pagination.take,
   });
+
+  res.status(200).json(paginatedBody(listings, pagination));
 });
 
 router.post("/listings", requireAdmin, async (req, res) => {
@@ -170,13 +176,16 @@ router.patch("/listings/:id", requireAdmin, async (req, res) => {
 });
 
 router.get("/listings/deleted", requireAdmin, async (req, res) => {
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
   const listings = await prisma.listing.findMany({
     where: { deletedAt: { not: null } },
     include: { township: true, photos: true },
     orderBy: { deletedAt: "desc" },
+    skip: pagination.skip,
+    take: pagination.take,
   });
 
-  res.status(200).json({ success: true, data: listings });
+  res.status(200).json(paginatedBody(listings, pagination));
 });
 
 router.delete("/listings/:id", requireAdmin, async (req, res) => {
