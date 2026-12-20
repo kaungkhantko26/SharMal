@@ -74,6 +74,16 @@ export async function requestAll<T>(url: string): Promise<T[]> {
   return items;
 }
 
+export async function requestPage<T>(url: string, page: number, limit = 24): Promise<{ data: T[]; pagination: { hasMore: boolean } }> {
+  const sep = url.includes("?") ? "&" : "?";
+  const response = await fetch(`${url}${sep}page=${page}&limit=${limit}`, {
+    headers: authorizationHeaders(), signal: AbortSignal.timeout(10000),
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.message ?? "Could not load this page.");
+  return body;
+}
+
 interface Auth {
   user: User | null;
   /** True while a saved session is still being checked. */

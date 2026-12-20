@@ -123,6 +123,7 @@ model Session {
   expiresAt DateTime
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model PasswordResetToken {
@@ -133,6 +134,7 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 // Sign-in attempts are counted here so the limit holds across every server instance.
@@ -140,6 +142,8 @@ model RateLimit {
   key     String   @id
   count   Int
   resetAt DateTime
+
+  @@index([resetAt])
 }
 
 // Security events and server errors shown on the admin dashboard.
@@ -187,4 +191,18 @@ model Report {
 
   @@index([resolvedAt])
   @@index([ip, createdAt])
+}
+
+// Separate from short-lived security events. Retained until an explicit retention policy is adopted.
+model AdminAudit {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  action     String
+  targetType String
+  targetId   Int
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
 }

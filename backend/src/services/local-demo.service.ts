@@ -71,7 +71,8 @@ const listings = [
 
 export function getLocalDemoListings(filters: ListingFilters = {}) {
   return listings.filter((listing) =>
-    (!filters.township || listing.township.name.toLowerCase() === filters.township.toLowerCase())
+    (!filters.q || `${listing.title} ${listing.township.name} ${listing.ward}`.toLowerCase().includes(filters.q.toLowerCase()))
+    && (!filters.township || listing.township.name.toLowerCase() === filters.township.toLowerCase())
     && (!filters.ward || listing.ward.toLowerCase() === filters.ward.toLowerCase())
     && (!filters.propertyType || listing.propertyType === filters.propertyType)
     && (!filters.status || listing.status === filters.status)

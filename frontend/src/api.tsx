@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { authorizationHeaders, useAuth } from "./auth";
-import { useMatch } from "react-router-dom";
+import { useLocation, useMatch } from "react-router-dom";
 
 export type Status = "AVAILABLE" | "RENTED" | "PENDING_CONFIRMATION";
 export type PropertyType = "ROOM" | "APARTMENT" | "HOUSE";
@@ -173,6 +173,8 @@ export function useListing(id: string | undefined): ListingResult {
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const searchRoute = location.pathname === "/explore" || location.pathname === "/filters" || location.pathname.startsWith("/townships/");
   const propertyRoute = Boolean(useMatch("/app/listing/:id/*"));
   const [data, setData] = useState<Data>({ listings: [], townships: [], loading: true, offline: false });
 
@@ -183,6 +185,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (propertyRoute && !wanted) return;
+    const feedController = new AbortController();
     let active = true;
     let inFlight = false;
     let offline = false;
@@ -196,7 +199,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!active || inFlight) return;
       inFlight = true;
       try {
-        const [listings, townships] = await Promise.all([getAllListings(), get<Township[]>("/townships")]);
+        const [listings, townships] = await Promise.all([searchRoute ? Promise.resolve([] as Listing[]) : getAllListings("", feedController.signal), get<Township[]>("/townships")]);
         if (!active) return;
         clearRetry();
         offline = false;
@@ -226,10 +229,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       clearRetry();
+      feedController.abort();
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", retryWhenVisible);
     };
-  }, [propertyRoute, wanted, revision]);
+  }, [propertyRoute, wanted, revision, searchRoute]);
 
   return (
     <LoadAllContext.Provider value={loadAll}>

@@ -11,6 +11,7 @@ test("roommate phone visibility requires ownership or consent", async () => {
 
   const originalSession = prisma.session.findUnique;
   const originalPosts = prisma.roommatePost.findMany;
+  const originalFind = prisma.roommatePost.findUnique;
   const originalUpsert = prisma.roommatePost.upsert;
 
   let phoneConsent = false;
@@ -47,6 +48,14 @@ test("roommate phone visibility requires ownership or consent", async () => {
         Authorization: `Bearer ${"a".repeat(64)}`,
         "Content-Type": "application/json",
     };
+
+    prisma.roommatePost.findUnique = (async (args: any) => {
+      assert.equal(args.where.userId, 1);
+      return { id: 1, userId: 1, user: { name: "Test User" }, phone: "09000000001", phoneConsent: false };
+    }) as any;
+    const own = await fetch(base + "/api/roommates/me", { headers });
+    assert.equal((await own.json()).data.phone, "09000000001");
+    assert.equal((await fetch(base + "/api/roommates/me")).status, 401);
 
     const anonymous = await fetch(base + "/api/roommates");
     assert.equal(anonymous.status, 401);
@@ -125,6 +134,7 @@ test("roommate phone visibility requires ownership or consent", async () => {
   } finally {
     prisma.session.findUnique = originalSession;
     prisma.roommatePost.findMany = originalPosts;
+    prisma.roommatePost.findUnique = originalFind;
     prisma.roommatePost.upsert = originalUpsert;
 
     await new Promise<void>((resolve, reject) =>

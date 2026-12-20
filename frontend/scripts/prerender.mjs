@@ -12,7 +12,19 @@ async function get(path) {
   return body.data;
 }
 // Fail the build rather than publish sample inventory or silently lose listing pages.
-const [all, townships] = await Promise.all([get('/api/listings'), get('/api/townships')]);
+async function getListings() {
+  const rows = [];
+  for (let page = 1; page <= 10000; page++) {
+    const response = await fetch(`${api}/api/listings?page=${page}&limit=50`, { signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw new Error(`SEO listing fetch failed (${response.status})`);
+    const body = await response.json();
+    if (!body.success || !Array.isArray(body.data) || !body.pagination) throw new Error('Invalid paginated SEO data');
+    rows.push(...body.data);
+    if (!body.pagination.hasMore) return rows;
+  }
+  throw new Error('SEO inventory exceeds supported page range');
+}
+const [all, townships] = await Promise.all([getListings(), get('/api/townships')]);
 const listings = all.filter(l => !l.isSample && !l.deletedAt);
 const paths = [...Object.keys(pages), ...townships.map(t => '/townships/' + encodeURIComponent(t.name)), ...listings.map(l => `/app/listing/id${String(l.id).padStart(3,'0')}`)];
 for (const path of paths) {

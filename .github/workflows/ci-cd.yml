@@ -40,7 +40,7 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npx prisma migrate deploy
-      - run: npx tsx --test tests/admin-listing.integration.ts
+      - run: npm run test:integration
 
   frontend:
     name: Frontend build

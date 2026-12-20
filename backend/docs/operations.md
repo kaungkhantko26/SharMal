@@ -108,8 +108,8 @@ These indexes are additive and do not rewrite existing rows.
 - GET `/api/listings?page=1&limit=24` supports optional pagination and existing filters.
 - Default page: 1; default limit: 24; maximum page: 10000; maximum limit: 50.
 - `count` is the number of returned listings. `pagination.hasMore` indicates another page is available.
-- Requests without pagination parameters remain unchanged.
-- The website requests `/api/listings` with `page` and `limit=50` and follows `hasMore` so Explore, township counts, nearby, compare, and the assistant still see the full public feed.
+- Requests without pagination parameters retain their response shape and are now capped at 100 rows. Use explicit pages to retrieve more.
+- Explore and township result screens request filtered pages of 24, using `q` and `sort=low|high` when needed. Other aggregate consumers and the SEO exporter follow explicit pages. The assistant independently selects at most 100 eligible rows.
 
 ## Other list caps
 - GET `/api/agents`, GET `/api/admin/listings`, and GET `/api/admin/listings/deleted` accept the same optional `page` and `limit`.
@@ -141,3 +141,15 @@ Redis caching and Neon read replicas are documented in `backend/docs/architectur
 - Live Google authentication has not been manually verified.
 - Prisma dependency vulnerabilities remain pending a tested upgrade.
 - FAQ implementation and agent permission wording require PRD alignment.
+
+## Readiness release checklist
+
+Use [verification-checklist.md](verification-checklist.md) for verified local evidence and outstanding production steps. Apply migration `20261221090000_backend_readiness` before using the new API. It adds AdminAudit and expiry indexes without removing existing data.
+
+- GET `/api/health/ready` returns 503 when the database query fails; `/api/health` remains liveness-only.
+- GET `/api/internal/cleanup` requires `Authorization: Bearer CRON_SECRET`, with a configured secret at least 32 characters long. The backend Vercel config schedules it daily at 03:00 UTC. Confirm actual scheduling and execution after deployment.
+- Cleanup removes expired sessions, reset tokens and rate limits, plus security Events older than 30 days. It never automatically deletes AdminAudit rows. An audit retention policy is still required.
+- GET `/api/admin/audit?page=1&limit=24` provides role-protected mutation history. It records future actions only and does not reconstruct earlier history.
+- GET `/api/admin/agents?page=1&limit=24` pages through moderation records. The overview agent list is capped at 25.
+- GET `/api/roommates?page=1&limit=24` pages through roommate posts. GET `/api/roommates/me` returns the viewer's own post even if older than the first page.
+- Report quotas count attempts, including invalid payloads, to bound write traffic consistently across instances.

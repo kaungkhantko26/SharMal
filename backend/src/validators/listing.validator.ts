@@ -2,8 +2,10 @@ import { z } from "zod";
 
 export const listingFilterSchema = z
   .object({
-    township: z.string().trim().min(1).optional(),
-    ward: z.string().trim().min(1).optional(),
+    q: z.string().trim().max(150).optional(),
+    sort: z.enum(["low", "high"]).optional(),
+    township: z.string().trim().min(1).max(100).optional(),
+    ward: z.string().trim().min(1).max(100).optional(),
     page: z.coerce.number().int().positive().max(10000).optional(),
     limit: z.coerce.number().int().positive().max(50).optional(),
 

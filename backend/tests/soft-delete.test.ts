@@ -10,6 +10,8 @@ test("listing soft delete, restore and admin permissions", async () => {
   const address = server.address() as { port: number };
   const base = `http://127.0.0.1:${address.port}`;
 
+  const originalTransaction = prisma.$transaction;
+  const originalQueryRaw = prisma.$queryRaw;
   const originalSession = prisma.session.findUnique;
   const originalUpdate = prisma.listing.updateMany;
   const originalFind = prisma.listing.findFirst;
@@ -25,6 +27,8 @@ test("listing soft delete, restore and admin permissions", async () => {
   let deletedAt: Date | null = null;
 
   try {
+    prisma.$transaction = (async (fn: any) => fn({ listing: prisma.listing, adminAudit: { create: async () => ({}) } })) as any;
+    prisma.$queryRaw = (async () => [{ count: 1 }]) as any;
     prisma.session.findUnique = (async () => ({
       expiresAt: new Date(Date.now() + 60000),
       user: {
@@ -145,6 +149,8 @@ test("listing soft delete, restore and admin permissions", async () => {
     })).status, 404);
 
   } finally {
+    prisma.$transaction = originalTransaction;
+    prisma.$queryRaw = originalQueryRaw;
     prisma.session.findUnique = originalSession;
     prisma.listing.updateMany = originalUpdate;
     prisma.listing.findFirst = originalFind;

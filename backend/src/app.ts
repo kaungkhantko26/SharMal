@@ -1,4 +1,5 @@
 import express from "express";
+import operationsRoutes from "./routes/operations.routes";
 import cors from "cors";
 import morgan from "morgan";
 
@@ -61,6 +62,8 @@ app.get(["/health", "/api/health"], (req, res) => {
     service: "SharMal Backend",
   });
 });
+
+app.use("/api", operationsRoutes);
 
 // Account responses are private and must never be cached.
 app.use("/api/auth", (req, res, next) => {

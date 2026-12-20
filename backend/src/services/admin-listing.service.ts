@@ -1,3 +1,4 @@
+import { recordAudit, type AuditActor } from "./audit.service";
 import prisma from "../config/prisma";
 import {
   CreateListingInput,
@@ -13,12 +14,12 @@ export async function getAdminListings(pagination?: { skip: number; take: number
   return prisma.listing.findMany({
     where: { deletedAt: null },
     include,
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     ...(pagination ?? {}),
   });
 }
 
-export async function createAdminListing(input: CreateListingInput) {
+export async function createAdminListing(input: CreateListingInput, actor: AuditActor) {
   const { photos, ...data } = input;
 
   return prisma.$transaction(async (tx) => {
@@ -53,13 +54,15 @@ export async function createAdminListing(input: CreateListingInput) {
       include,
     });
 
+    await recordAudit(tx, actor, "LISTING_CREATE", "Listing", listing.id);
     return { status: 201 as const, data: listing };
   });
 }
 
 export async function updateAdminListing(
   id: number,
-  input: UpdateListingInput
+  input: UpdateListingInput,
+  actor: AuditActor,
 ) {
   const { photos, ...data } = input;
 
@@ -130,6 +133,7 @@ export async function updateAdminListing(
       include,
     });
 
+    await recordAudit(tx, actor, "LISTING_UPDATE", "Listing", listing.id);
     return { status: 200 as const, data: listing };
   });
 }

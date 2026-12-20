@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../config/prisma";
+import { UNPAGINATED_LIST_CAP } from "../utils/pagination";
 import { ListingFilters } from "../validators/listing.validator";
 import {
   getLocalDemoListingById,
@@ -22,13 +23,18 @@ function toPublicListing(
   listing: ListingWithRelations,
   includeContact = false
 ) {
-  const { contactConsent, ...data } = listing;
-
+  // Explicit allowlist: adding an internal database field cannot expand this response.
   return {
-    ...data,
-    contactPhone: includeContact && contactConsent
-      ? listing.contactPhone
-      : null,
+    id: listing.id, title: listing.title, description: listing.description,
+    township: listing.township && { id: listing.township.id, name: listing.township.name, coverage: listing.township.coverage },
+    ward: listing.ward, address: listing.address, propertyType: listing.propertyType,
+    monthlyRent: listing.monthlyRent, deposit: listing.deposit, additionalFees: listing.additionalFees,
+    bedrooms: listing.bedrooms, facilities: listing.facilities, rentalConditions: listing.rentalConditions,
+    googleMapsUrl: listing.googleMapsUrl, nearestBusStop: listing.nearestBusStop,
+    status: listing.status, informationStatus: listing.informationStatus, lastCheckedAt: listing.lastCheckedAt,
+    isSample: listing.isSample, createdAt: listing.createdAt, updatedAt: listing.updatedAt,
+    photos: listing.photos?.map(photo => ({ id: photo.id, url: photo.url })),
+    contactPhone: includeContact && listing.contactConsent ? listing.contactPhone : null,
   };
 }
 
@@ -37,13 +43,10 @@ export async function getListings(
   pagination?: { skip: number; take: number }
 ) {
   if (isLocalDemoMode()) {
-    const listings = getLocalDemoListings(filters);
-
-    return pagination
-      ? listings
-          .sort((a, b) => b.id - a.id)
-          .slice(pagination.skip, pagination.skip + pagination.take)
-      : listings;
+    const listings = getLocalDemoListings(filters).sort((a, b) =>
+      filters.sort === "low" ? a.monthlyRent - b.monthlyRent || b.id - a.id :
+      filters.sort === "high" ? b.monthlyRent - a.monthlyRent || b.id - a.id : b.id - a.id);
+    return listings.slice(pagination?.skip ?? 0, (pagination?.skip ?? 0) + (pagination?.take ?? UNPAGINATED_LIST_CAP));
   }
 
   const where: Prisma.ListingWhereInput = {
@@ -52,6 +55,14 @@ export async function getListings(
 
   if (process.env.SHOW_SAMPLE_LISTINGS !== "true") {
     where.isSample = false;
+  }
+
+  if (filters.q) {
+    where.OR = [
+      { title: { contains: filters.q, mode: "insensitive" } },
+      { ward: { contains: filters.q, mode: "insensitive" } },
+      { township: { name: { contains: filters.q, mode: "insensitive" } } },
+    ];
   }
 
   if (filters.township) {
@@ -91,11 +102,10 @@ export async function getListings(
   const listings = await prisma.listing.findMany({
     where,
     include: listingInclude,
-    orderBy: [
-      { createdAt: "desc" },
-      { id: "desc" },
-    ],
-    ...(pagination ?? {}),
+    orderBy: filters.sort === "low" || filters.sort === "high"
+      ? [{ monthlyRent: filters.sort === "low" ? "asc" : "desc" }, { id: "desc" }]
+      : [{ createdAt: "desc" }, { id: "desc" }],
+    ...(pagination ?? { skip: 0, take: UNPAGINATED_LIST_CAP }),
   });
 
   return listings.map(listing => toPublicListing(listing));

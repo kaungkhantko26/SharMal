@@ -60,6 +60,7 @@ test("agent phone and photo review keeps other edits approved and can restore th
 
     prisma.$transaction = (async (fn: (tx: unknown) => Promise<unknown>) => fn({
       $queryRaw: async () => [],
+      adminAudit: { create: async () => ({}) },
       user: {
         findUnique: async () => ({ ...row }),
         update: async ({ data }: { data: Record<string, unknown> }) => {
