@@ -15,7 +15,8 @@ import { AgentProfile, BecomeAgent } from "./screens/Agents";
 import { Assistant } from "./screens/Assistant";
 import { Pricing } from "./screens/Pricing";
 import { Nearby } from "./screens/Nearby";
-import { store } from "./i18n";
+import { Seo } from "./seo";
+import { NotFound } from "./screens/NotFound";
 
 // Links shared before the address changed, like /listings/5/map, still work.
 function OldListingLink() {
@@ -47,14 +48,10 @@ export default function App() {
   }, [location]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // First visit starts at the welcome screen.
-  if (pathname === "/" && !store.get("sharmal.onboarded")) {
-    return <Navigate to="/welcome" replace />;
-  }
-
   // The key replays the enter animation on every page change.
   return (
     <>
+    <Seo />
     <div className="route-view" key={pathname}>
     <Routes location={shown}>
       <Route path="/welcome" element={<Welcome />} />
@@ -75,6 +72,7 @@ export default function App() {
       <Route path="/app/listing/:id/contact" element={<Contact />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/admin" element={<AdminGate />} />
+      <Route path="/admin/listings" element={<AdminGate listings />} />
       <Route path="/nearby" element={<Nearby />} />
       <Route path="/pricing" element={<Pricing />} />
       <Route path="/help" element={<Help />} />
@@ -85,10 +83,10 @@ export default function App() {
       <Route path="/signup" element={<SignUp />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
     </div>
-    {pathname !== "/welcome" && pathname !== "/language" && <Assistant />}
+    {typeof window !== "undefined" && pathname !== "/welcome" && pathname !== "/language" && <Assistant />}
     </>
   );
 }

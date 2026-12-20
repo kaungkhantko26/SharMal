@@ -1,4 +1,5 @@
 // The home page.
+import { HomeSearch } from "./HomeSearch";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useData } from "../api";
@@ -74,7 +75,7 @@ export function HomePage() {
   // Listings marked available by the website appear first.
   const popular = listings
     .filter((l) => l.status !== "RENTED")
-    .sort((a, b) => Number(b.status === "AVAILABLE") - Number(a.status === "AVAILABLE"))
+    .sort((a, b) => Number(Boolean(a.isSample)) - Number(Boolean(b.isSample)) || Number(b.status === "AVAILABLE") - Number(a.status === "AVAILABLE"))
     .slice(0, 3);
 
   return (
@@ -98,6 +99,8 @@ export function HomePage() {
         </div>
         <div className="land-art"><img src="/figma/room.webp" alt="" /></div>
       </section>
+
+      <HomeSearch />
 
       <nav className="services" aria-label="Main services">
         {services.map((s) => (

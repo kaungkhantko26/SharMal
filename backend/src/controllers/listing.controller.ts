@@ -4,6 +4,8 @@ import {
   NextFunction,
 } from "express";
 
+import { getUser } from "../services/auth.service";
+
 import * as listingService from "../services/listing.service";
 
 import {
@@ -75,8 +77,10 @@ export async function getListingById(
       req.params.id
     );
 
+    const user = await getUser(req.headers.authorization?.replace(/^Bearer /, "") ?? "");
+    res.set("Cache-Control", "private, no-store");
     const listing =
-      await listingService.getListingById(id);
+      await listingService.getListingById(id, Boolean(user));
 
     if (!listing) {
       res.status(404).json({

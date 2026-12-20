@@ -6,7 +6,9 @@ import { Screen } from "../ui";
 
 const Admin = lazy(() => import("./Admin").then((m) => ({ default: m.Admin })));
 
-export function AdminGate() {
+const AdminListings = lazy(() => import("./AdminListings").then(m => ({ default: m.AdminListings })));
+
+export function AdminGate({ listings = false }: { listings?: boolean }) {
   const { user, checking } = useAuth();
   // A saved session takes a moment to check.
   if (checking) return <p className="muted center" role="status">Loading…</p>;
@@ -14,7 +16,7 @@ export function AdminGate() {
   if (user?.role !== "ADMIN") return <Navigate to="/" replace />;
   return (
     <Suspense fallback={<Screen title="Admin" back><p className="muted center" role="status">Loading…</p></Screen>}>
-      <Admin />
+      {listings ? <AdminListings /> : <Admin />}
     </Suspense>
   );
 }

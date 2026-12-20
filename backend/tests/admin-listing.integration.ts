@@ -224,7 +224,9 @@ test("admin listing creation, updates, privacy and lifecycle", async () => {
     assert.equal(updated.body.data.photos.length, 1);
     assert.ok(updated.body.data.lastCheckedAt);
 
-    const consented = await request("GET", detailPath);
+    const anonymousConsented = await request("GET", detailPath);
+    assert.equal(anonymousConsented.body.data.contactPhone, null);
+    const consented = await request("GET", detailPath, userToken);
 
     assert.equal(
       consented.body.data.contactPhone,
@@ -253,6 +255,13 @@ test("admin listing creation, updates, privacy and lifecycle", async () => {
       })).status,
       400
     );
+
+    // Supported photo batches can exceed the smaller authentication body limit.
+    const longPhotos = Array.from({ length: 10 }, (_, i) => `https://example.com/${i}-${"a".repeat(1400)}.jpg`);
+    const largePhotoUpdate = await request("PATCH", editPath, adminToken, { photos: longPhotos });
+    assert.equal(largePhotoUpdate.status, 200);
+    assert.equal(largePhotoUpdate.body.data.photos.length, 10);
+    assert.equal((await request("PATCH", editPath, adminToken, { photos: [...longPhotos, "https://example.com/extra.jpg"] })).status, 400);
 
     // Replace and remove photos.
     const replaced = await request("PATCH", editPath, adminToken, {

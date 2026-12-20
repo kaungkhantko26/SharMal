@@ -103,7 +103,7 @@ test("agent phone numbers are hidden from anonymous callers", async () => {
     assert.equal(JSON.stringify(anonymousBody).includes(previousPhone), false);
 
     const memberList = await fetch(base + "/api/agents", { headers: auth(memberToken) });
-    assert.equal((await memberList.json()).data[0].agentPhone, phone);
+    assert.equal((await memberList.json()).data[0].agentPhone, null);
 
     const memberDetail = await fetch(base + "/api/agents/7", { headers: auth(memberToken) });
     const memberBody = (await memberDetail.json()).data;

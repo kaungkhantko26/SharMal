@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
+import { authorizationHeaders, useAuth } from "./auth";
 import { useMatch } from "react-router-dom";
 
 export type Status = "AVAILABLE" | "RENTED" | "PENDING_CONFIRMATION";
@@ -26,6 +27,7 @@ export interface Listing {
   googleMapsUrl?: string | null;
   nearestBusStop?: string | null;
   status: Status;
+  isSample?: boolean;
   lastCheckedAt?: string | null;
   photos: { id: number; url: string }[];
 }
@@ -48,8 +50,8 @@ const sampleListings = [
 
 const retryDelay = (attempt: number) => Math.min(1000 * 2 ** Math.min(attempt, 5), 30000);
 
-interface Data { listings: Listing[]; townships: Township[]; loading: boolean; offline: boolean }
-const DataContext = createContext<Data>({ listings: [], townships: [], loading: true, offline: false });
+interface Data { listings: Listing[]; townships: Township[]; loading: boolean; offline: boolean; refresh?: () => void }
+export const DataContext = createContext<Data>({ listings: [], townships: [], loading: true, offline: false });
 export const useData = () => useContext(DataContext);
 
 // Listing pages skip the full list; call this when something there needs it after all.
@@ -94,7 +96,9 @@ type ListingResult =
   | { status: "ready"; listing: Listing; offline: boolean };
 
 export function useListing(id: string | undefined): ListingResult {
-  const [result, setResult] = useState<ListingResult>({ status: "loading" });
+  const { user } = useAuth();
+  const initial = useData().listings.find((l) => String(l.id) === id);
+  const [result, setResult] = useState<ListingResult>(initial ? { status: "ready", listing: initial, offline: false } : { status: "loading" });
 
   useEffect(() => {
     if (!id || !/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) {
@@ -116,6 +120,7 @@ export function useListing(id: string | undefined): ListingResult {
       inFlight = true;
       try {
         const res = await fetch(`/api/listings/${id}`, {
+          headers: authorizationHeaders(),
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(6000)]),
         });
         if (!active || controller.signal.aborted) return;
@@ -159,15 +164,20 @@ export function useListing(id: string | undefined): ListingResult {
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", retryWhenVisible);
     };
-  }, [id]);
+  }, [id, user?.id]);
 
-  return result;
+  // Hide a previously fetched contact immediately when the viewer signs out.
+  return !user && result.status === "ready"
+    ? { ...result, listing: { ...result.listing, contactPhone: null } }
+    : result;
 }
 
 export function DataProvider({ children }: { children: ReactNode }) {
   const propertyRoute = Boolean(useMatch("/app/listing/:id/*"));
   const [data, setData] = useState<Data>({ listings: [], townships: [], loading: true, offline: false });
 
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision(value => value + 1), []);
   const [wanted, setWanted] = useState(false);
   const loadAll = useCallback(() => setWanted(true), []);
 
@@ -219,11 +229,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", retryWhenVisible);
     };
-  }, [propertyRoute, wanted]);
+  }, [propertyRoute, wanted, revision]);
 
   return (
     <LoadAllContext.Provider value={loadAll}>
-      <DataContext.Provider value={data}>{children}</DataContext.Provider>
+      <DataContext.Provider value={{ ...data, refresh }}>{children}</DataContext.Provider>
     </LoadAllContext.Provider>
   );
 }

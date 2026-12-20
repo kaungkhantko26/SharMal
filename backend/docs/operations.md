@@ -68,7 +68,7 @@ Admin only. Photos and reports are preserved. Deleted listings are excluded from
 Phone numbers are hidden from other members by default. Owners can see their own number and enable sharing through `phoneConsent`. Roommate posts still require sign-in.
 
 ## Agent phone privacy
-Approved agent profiles stay public. `GET /api/agents` and `GET /api/agents/:id` return `agentPhone: null` to anonymous callers. A signed-in member, the agent, and an admin receive the number. The agent always receives their own number from `GET /api/agents/me`. Listing contact numbers are separate and still follow `contactConsent`.
+Approved agent profiles stay public. `GET /api/agents` never returns phone numbers. `GET /api/agents/:id` hides the number from anonymous callers and returns it to signed-in members. The agent always receives their own number from `GET /api/agents/me`. Listing contact numbers require both sign-in and `contactConsent`. Public listing collections never return phone numbers.
 
 ## Agent reapproval
 - Changing an approved agent's phone number or photo requires admin reapproval. The new values are saved immediately and `agentApproved` becomes false, so the profile leaves the public list until review. Description and service area changes do not do this.
@@ -121,7 +121,7 @@ Authenticated requests load session identity and role without `profilePhoto`, `a
 
 ## API caching
 - Township responses use CDN caching for 30 seconds, with a 60-second background revalidation window.
-- Public `GET /api/listings` uses the same policy: `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`. The feed is the same for every caller, hides contact numbers unless `contactConsent` is set, and does not include auth- or admin-only fields.
+- Public `GET /api/listings` uses the same policy: `Cache-Control: public, max-age=0, s-maxage=30, stale-while-revalidate=60`. The feed is the same for every caller, never includes contact numbers, and does not include auth- or admin-only fields.
 - `GET /api/listings/:id` stays `no-store` so a hide, restore, or edit is visible immediately.
 - `GET /api/agents` and `GET /api/agents/:id` stay `no-store` / `private` so guest phone hiding remains intact.
 - Other API responses default to `no-store` to preserve freshness and privacy.

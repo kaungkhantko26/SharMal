@@ -1,5 +1,5 @@
 import { listingPath } from "./paths";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useData, type Listing } from "./api";
 import { useAuth } from "./auth";
@@ -166,30 +166,36 @@ export const money = (n: number) => `${n.toLocaleString("en-US")} MMK`;
 export function Picture({ src, alt = "", height, offset = -93 }: {
   src?: string; alt?: string; height?: number; offset?: number;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string>();
+  const failed = Boolean(src && src === failedSrc);
+  const { t } = useLang();
   const style = { "--h": height ? `${height}px` : undefined, "--y": `${offset}px` } as CSSProperties;
+  const label = failed ? t("Photo unavailable") : t("No photo yet");
   return (
     <div className="picture" style={style}>
-      {src
-        ? <img className="photo" src={src} alt={alt} loading="lazy" />
-        : <img className="art" src="/figma/building.svg" alt="No photo yet" />}
+      {src && !failed
+        ? <img key={src} className="photo" src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailedSrc(src)} />
+        : <div className="photo-placeholder" role="img" aria-label={alt ? `${alt}: ${label}` : label}>
+            <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="m8 22 16-13 16 13M12 20v19h24V20M20 39V27h8v12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /><path d="M29 12V8h6v9" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+            <strong>{label}</strong>
+            <p>{t("Ask the agent for current photos.")}</p>
+          </div>}
     </div>
   );
 }
 
 export function ListingCard({ listing, compact }: { listing: Listing; compact?: boolean }) {
   const { t } = useLang();
+  const label = listing.status === "AVAILABLE" ? "Listed available" : listing.status === "RENTED" ? "Rented" : "Check availability";
   return (
-    <Link to={listingPath(listing.id)} className="card listing">
-      <Picture src={listing.photos[0]?.url} alt={listing.title} height={compact ? 50 : 106} />
-      <div className="listing-head">
+    <Link to={listingPath(listing.id)} className={`card listing rental-card${compact ? " is-compact" : ""}`}>
+      <Picture src={listing.photos[0]?.url} alt={listing.title} height={compact ? 70 : 180} />
+      <div className="rental-copy">
+        <p className="rental-location"><Icon name="pin-muted" size={15} />{listing.township.name} · {t(typeLabel[listing.propertyType])}</p>
         <h3>{listing.title}</h3>
-        <strong>{money(listing.monthlyRent)}</strong>
+        <p className="rental-price"><strong>{money(listing.monthlyRent)}</strong><span>/ {t("month")}</span></p>
       </div>
-      <p className="muted">{listing.township.name} · {t("per month")}</p>
-      <div className="listing-foot">
-        <ListingState status={listing.status} checked={listing.lastCheckedAt} />
-        <span className="btn view">{t("View")}</span>
-      </div>
+      <div className="rental-card-footer"><span className={`rental-status ${listing.status.toLowerCase()}`}><i aria-hidden="true" />{t(label)}</span><span className="rental-view">{t("View home")}<span aria-hidden="true">→</span></span></div>
     </Link>
   );
 }

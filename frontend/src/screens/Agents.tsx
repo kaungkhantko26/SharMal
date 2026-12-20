@@ -22,7 +22,10 @@ export function AgentProfile() {
   const [agent, setAgent] = useState<Agent | null>();
 
   useEffect(() => {
-    request(`/api/agents/${id}`).then(setAgent).catch(() => setAgent(null));
+    let active = true;
+    setAgent(undefined);
+    request(`/api/agents/${id}`).then(value => { if (active) setAgent(value); }).catch(() => { if (active) setAgent(null); });
+    return () => { active = false; };
   }, [id, user]);
 
   if (agent === undefined) return <Screen title="Agent profile" back><p className="muted center" role="status">Loading…</p></Screen>;

@@ -15,8 +15,8 @@ const requestSchema = z.object({
       role: z.literal("assistant"),
       content: z.string().trim().min(1).max(1500),
     }),
-  ])).min(1).max(6),
-});
+  ])).min(1).max(6).refine(messages => messages.at(-1)?.role === "user", "The latest message must be from the user"),
+}).strict();
 
 router.post("/", limitAssistant, async (req, res, next) => {
   if (!process.env.GEMINI_API_KEY?.trim()) {

@@ -100,7 +100,7 @@ test("listing pagination preserves filters, privacy and compatibility", async ()
 
     // Contact privacy remains enforced.
     assert.equal(first.data[0].contactPhone, null);
-    assert.equal(first.data[1].contactPhone, "09000000002");
+    assert.equal(first.data[1].contactPhone, null);
 
     // Last page.
     const second = await request("?page=2&limit=2");

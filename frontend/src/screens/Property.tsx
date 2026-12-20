@@ -246,6 +246,9 @@ function AdminListingActions({ id }: { id: number }) {
 const dial = (phone: string) => phone.replace(/[^\d+]/g, "");
 
 export function Contact() {
+  const { user, checking } = useAuth();
+  if (checking) return <Screen title="Rental contact" back><p role="status">Loading…</p></Screen>;
+  if (!user) return <Screen title="Rental contact" back><Empty title="Sign in to view contact details" text="Sign in to contact the landlord or agent for this rental." action="Sign in" to="/signin" /></Screen>;
   return (
     <WithListing title="Rental contact">
       {(l) => (

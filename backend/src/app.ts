@@ -45,6 +45,8 @@ app.use(
 app.use("/api/agents/me", express.json({ limit: "120kb" }));
 app.use("/api/auth/me/photo", express.json({ limit: "120kb" }));
 app.use("/api/assistant", express.json({ limit: "24kb" }));
+// Listing descriptions and up to ten image URLs need more room than auth requests.
+app.use("/api/admin/listings", express.json({ limit: "48kb" }));
 app.use(express.json({ limit: "10kb" }));
 app.use(morgan("dev"));
 // API responses are not cached unless explicitly allowed.

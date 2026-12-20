@@ -50,16 +50,15 @@ function withPhone<T extends { agentPhone: string | null }>(
 router.get("/", async (req, res) => {
   res.set("Cache-Control", "no-store");
   res.set("Vary", "Authorization");
-  const user = await currentUser(req);
   const pagination = readPagination(paginationQuerySchema.parse(req.query));
   const agents = await prisma.user.findMany({
     where: { agentApproved: true, agentPhone: { not: null } },
-    select: profile,
+    select: { ...profile, agentPhone: false },
     orderBy: { name: "asc" },
     skip: pagination.skip,
     take: pagination.take,
   });
-  res.status(200).json(paginatedBody(agents.map((agent) => withPhone(agent, user)), pagination));
+  res.status(200).json(paginatedBody(agents.map((agent) => ({ ...agent, agentPhone: null })), pagination));
 });
 
 router.all("/me", (req, res, next) => {
@@ -73,7 +72,8 @@ router.get("/me", async (req, res) => {
   res.status(200).json({ success: true, data: agent && withReview(agent, false) });
 });
 
-// A profile is public once approved. Before that only the agent and admins can see it.
+// Approved profile information is public; contact numbers require a valid session.
+// Before approval, only the agent and admins can see the profile.
 router.get("/:id", async (req, res) => {
   res.set("Cache-Control", "private, no-store");
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);

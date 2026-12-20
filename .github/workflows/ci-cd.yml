@@ -12,8 +12,19 @@ jobs:
   backend:
     name: Backend build and tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
-      # Placeholder so Prisma can generate its client. The tests don't connect to a database.
+      # Isolated PostgreSQL service for the listing lifecycle integration test.
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
     defaults:
       run:
@@ -28,6 +39,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - run: npx prisma migrate deploy
+      - run: npx tsx --test tests/admin-listing.integration.ts
 
   frontend:
     name: Frontend build
@@ -44,46 +57,38 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+      - run: node scripts/check-seo.mjs
 
   deploy:
     name: Deploy to Vercel
     needs: [backend, frontend]
+    # Release only tested pushes to the configured production branch.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency: production
     env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_BACKEND_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VERCEL_FRONTEND_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+      VERCEL_ORG_ID: team_7k63z45cBZKIL3VnvKuTj7b7
     steps:
       - uses: actions/checkout@v4
-      - name: Check Vercel deploy secrets
-        id: vercel
-        run: |
-          missing=()
-          [ -z "$VERCEL_TOKEN" ] && missing+=("VERCEL_TOKEN")
-          [ -z "$VERCEL_BACKEND_TOKEN" ] && missing+=("VERCEL_BACKEND_TOKEN")
-          [ -z "$VERCEL_ORG_ID" ] && missing+=("VERCEL_ORG_ID")
-          [ -z "$VERCEL_PROJECT_ID" ] && missing+=("VERCEL_PROJECT_ID")
-          [ -z "$VERCEL_FRONTEND_PROJECT_ID" ] && missing+=("VERCEL_FRONTEND_PROJECT_ID")
-
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Vercel deploy skipped::Missing repository secrets: ${missing[*]}"
-          else
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          fi
-
+      - name: Verify Vercel deployment access
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_BACKEND_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN }}
+        run: node scripts/check-vercel-access.mjs
+      # Deploy verified targets only. Frontend changes remain compatible with the current API.
       - name: Deploy backend
-        if: steps.vercel.outputs.deploy == 'true'
+        if: env.DEPLOY_BACKEND == 'true'
         working-directory: backend
-        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_BACKEND_TOKEN"
-
+        env:
+          VERCEL_PROJECT_ID: prj_pImFJzRQhzvIYRtd5W6obtcjtjms
+          VERCEL_ORG_ID: ${{ env.BACKEND_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_BACKEND_TOKEN || secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest deploy --prod --yes
       - name: Deploy frontend
-        if: steps.vercel.outputs.deploy == 'true'
+        if: env.DEPLOY_FRONTEND == 'true'
         working-directory: frontend
         env:
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
-        run: npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"
+          VERCEL_PROJECT_ID: prj_OmYpjl8WgHpy9VWH27uNFOteV0uQ
+          VERCEL_ORG_ID: ${{ env.FRONTEND_ORG_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest deploy --prod --yes
