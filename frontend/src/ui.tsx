@@ -1,5 +1,5 @@
 import { listingPath } from "./paths";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useData, type Listing } from "./api";
 import { useAuth } from "./auth";
@@ -239,4 +239,29 @@ export function Avatar({ id, gender = "ANY", photo, agent }: { id: number; gende
   if (photo) return <img className="avatar" src={photo} alt="" />;
   if (agent) return <img className="avatar agent-avatar" src="/figma/agent-avatar.svg" alt="" />;
   return <span className="avatar emoji" aria-hidden="true">{faces[gender][id % faces[gender].length]}</span>;
+}
+
+export function ConfirmDialog({ title, text, confirm, busy, onCancel, onConfirm }: {
+  title: string; text: string; confirm: string; busy?: boolean; onCancel: () => void; onConfirm: () => void;
+}) {
+  const { t } = useLang();
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="confirm-dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-text"
+      onClose={onCancel}
+      onClick={(event) => { if (event.target === event.currentTarget) ref.current?.close(); }}
+    >
+      <h2 id="confirm-title">{t(title)}</h2>
+      <p id="confirm-text">{t(text)}</p>
+      <div className="dialog-actions">
+        <button type="button" className="btn outline" disabled={busy} onClick={() => ref.current?.close()}>{t("Cancel")}</button>
+        <button type="button" className="btn" disabled={busy} onClick={onConfirm}>{t(busy ? "Please wait…" : confirm)}</button>
+      </div>
+    </dialog>
+  );
 }

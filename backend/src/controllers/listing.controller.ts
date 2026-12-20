@@ -23,13 +23,44 @@ export async function getListings(
       req.query
     );
 
-    const listings =
-      await listingService.getListings(filters);
+    const paginated =
+      filters.page !== undefined || filters.limit !== undefined;
 
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 24;
+
+    const listings = await listingService.getListings(
+      filters,
+      paginated
+        ? {
+            skip: (page - 1) * limit,
+            take: limit + 1,
+          }
+        : undefined
+    );
+
+    const data = paginated
+      ? listings.slice(0, limit)
+      : listings;
+
+    // Public listing cards never include auth- or admin-specific fields.
+    res.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+    );
     res.status(200).json({
       success: true,
-      count: listings.length,
-      data: listings,
+      count: data.length,
+      data,
+      ...(paginated
+        ? {
+            pagination: {
+              page,
+              limit,
+              hasMore: listings.length > limit,
+            },
+          }
+        : {}),
     });
   } catch (error) {
     next(error);
@@ -76,6 +107,10 @@ export async function getTownships(
   try {
     const townships =
       await listingService.getTownships();
+    res.set(
+      "Cache-Control",
+      "public, max-age=0, s-maxage=30, stale-while-revalidate=60"
+    );
 
     res.status(200).json({
       success: true,

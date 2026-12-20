@@ -1,14 +1,14 @@
-import { useAuth } from "../auth";
 import { listingId, listingPath } from "../paths";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useData, useListing, type Listing } from "../api";
+import { getAllListings, useData, useListing, type Listing } from "../api";
+import { request, useAuth } from "../auth";
 import { useLang } from "../i18n";
 import { ReportListing } from "./Report";
 import { lazy, Suspense } from "react";
 import { busStop } from "../busStops";
 import { PhotoCredit } from "../credits";
-import { Empty, ListingCard, ListingState, Icon, Picture, Row, Screen, money, typeLabel } from "../ui";
+import { ConfirmDialog, Empty, ListingCard, ListingState, Icon, Picture, Row, Screen, money, typeLabel } from "../ui";
 
 function WithListing({ title, children }: { title: string; children: (l: Listing) => ReactNode }) {
   const result = useListing(listingId(useParams().id));
@@ -43,9 +43,8 @@ function Suggestions({ current }: { current: Listing }) {
   useEffect(() => {
     if (!loading) return;
     const controller = new AbortController();
-    fetch(`/api/listings?township=${encodeURIComponent(township)}`, { signal: controller.signal })
-      .then((res) => (res.ok ? res.json() : { data: [] }))
-      .then(({ data }) => setNearby(data))
+    getAllListings(`township=${encodeURIComponent(township)}`, controller.signal)
+      .then(setNearby)
       .catch(() => {});
     return () => controller.abort();
   }, [loading, township]);
@@ -123,6 +122,7 @@ export function Details() {
               <Link className="btn" to="contact">{t("View contact details")}</Link>
               <Link className="btn outline" to={`/compare?ids=${l.id}`}>{t("Compare with other places")}</Link>
               <ReportListing key={l.id} id={l.id} />
+              <AdminListingActions id={l.id} />
             </div>
           </div>
           <Suggestions current={l} />
@@ -205,6 +205,41 @@ export function MapView() {
         );
       }}
     </WithListing>
+  );
+}
+
+function AdminListingActions({ id }: { id: number }) {
+  const { t } = useLang();
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (user?.role !== "ADMIN") return null;
+  return (
+    <>
+      {error && <p className="notice" role="alert">{error}</p>}
+      <button type="button" className="btn outline" onClick={() => setOpen(true)}>{t("Delete listing")}</button>
+      {open && (
+        <ConfirmDialog
+          title="Delete this listing?"
+          text="The listing will be hidden from search and its page. You can restore it later."
+          confirm="Delete listing"
+          busy={busy}
+          onCancel={() => { if (!busy) setOpen(false); }}
+          onConfirm={async () => {
+            setBusy(true);
+            try {
+              await request(`/api/admin/listings/${id}`, undefined, "DELETE");
+              window.location.assign("/admin");
+            } catch (err) {
+              setError((err as Error).message);
+              setBusy(false);
+              setOpen(false);
+            }
+          }}
+        />
+      )}
+    </>
   );
 }
 

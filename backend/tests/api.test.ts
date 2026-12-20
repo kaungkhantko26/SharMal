@@ -122,17 +122,32 @@ test('local demo mode serves listings and assistant without PostgreSQL', async (
   try {
     const listingsResponse = await fetch(base + '/api/listings');
     assert.equal(listingsResponse.status, 200);
+    assert.equal(
+      listingsResponse.headers.get('cache-control'),
+      'public, max-age=0, s-maxage=30, stale-while-revalidate=60'
+    );
     const listings = (await listingsResponse.json()).data;
     assert.equal(listings.length, 4);
     assert.equal(listings[0].contactPhone, null);
 
     const filteredResponse = await fetch(base + '/api/listings?township=Hlaing&propertyType=ROOM');
     assert.equal(filteredResponse.status, 200);
+    assert.equal(
+      filteredResponse.headers.get('cache-control'),
+      'public, max-age=0, s-maxage=30, stale-while-revalidate=60'
+    );
     assert.deepEqual((await filteredResponse.json()).data.map((listing: { id: number }) => listing.id), [4]);
 
     const townshipsResponse = await fetch(base + '/api/townships');
     assert.equal(townshipsResponse.status, 200);
+    assert.equal(
+      townshipsResponse.headers.get('cache-control'),
+      'public, max-age=0, s-maxage=30, stale-while-revalidate=60'
+    );
     assert.equal((await townshipsResponse.json()).data.length, 2);
+    const missingRoute = await fetch(base + '/api/not-found');
+    assert.equal(missingRoute.status, 404);
+    assert.equal(missingRoute.headers.get('cache-control'), 'no-store');
 
     const assistantResponse = await fetch(base + '/api/assistant', {
       method: 'POST',
@@ -140,6 +155,7 @@ test('local demo mode serves listings and assistant without PostgreSQL', async (
       body: JSON.stringify({ messages: [{ role: 'user', content: 'Find a room' }] }),
     });
     assert.equal(assistantResponse.status, 200);
+    assert.equal(assistantResponse.headers.get('cache-control'), 'no-store');
     assert.deepEqual((await assistantResponse.json()).data, {
       text: 'Try the room near campus.',
       listingIds: [2],

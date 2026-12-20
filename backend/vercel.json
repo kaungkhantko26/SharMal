@@ -2,7 +2,10 @@
   "framework": "express",
   "installCommand": "npm install --include=dev",
   "buildCommand": "npm run deploy:db",
-  "regions": [
-    "sin1"
-  ]
+  "regions": ["sin1"],
+  "functions": {
+    "src/app.ts": {
+      "regions": ["sin1"]
+    }
+  }
 }

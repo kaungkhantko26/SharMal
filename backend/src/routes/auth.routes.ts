@@ -122,7 +122,7 @@ router.post("/google/link", limitByAddress, async (req, res) => {
 });
 
 router.get("/me", async (req, res) => {
-  const user = await auth.getUser(bearer(req));
+  const user = await auth.getUserProfile(bearer(req));
   if (!user) {
     res.status(401).json({ success: false, message: "Not signed in." });
     return;

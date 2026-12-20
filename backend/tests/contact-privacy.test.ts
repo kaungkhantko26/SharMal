@@ -41,7 +41,7 @@ test('agent and rental phones require a valid session and never appear in public
       }
     }
     for (const path of ['/api/agents/42', '/api/listings/42']) {
-      const redacted = path.includes('agents') ? '' : null;
+      const redacted = null;
       const key = path.includes('agents') ? 'agentPhone' : 'contactPhone';
       for (const options of [{}, { headers: { Authorization: 'Bearer malformed' } }]) {
         const response = await fetch(base + path, options);

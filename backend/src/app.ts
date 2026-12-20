@@ -11,6 +11,13 @@ import roommateRoutes from "./routes/roommate.routes";
 import assistantRoutes from "./routes/assistant.routes";
 import { errorHandler } from "./middlewares/error.middleware";
 
+// The Express builder reads this export. Top-level vercel.json regions were not applied:
+// production stayed in iad1 while Neon is in Singapore (ap-southeast-1 / sin1).
+export const config = {
+  preferredRegion: "sin1",
+  regions: ["sin1"],
+};
+
 const app = express();
 
 // On Vercel the client address arrives through a proxy; the sign-in limit needs the real one.
@@ -42,7 +49,11 @@ app.use("/api/assistant", express.json({ limit: "24kb" }));
 app.use("/api/admin/listings", express.json({ limit: "48kb" }));
 app.use(express.json({ limit: "10kb" }));
 app.use(morgan("dev"));
-
+// API responses are not cached unless explicitly allowed.
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 app.get(["/health", "/api/health"], (req, res) => {
   res.set("Cache-Control", "no-store");
   res.status(200).json({
@@ -74,14 +85,11 @@ app.use("/api/assistant", (req, res, next) => {
   next();
 }, assistantRoutes);
 
-// Let the CDN answer repeat listing requests for 30 seconds, to take load off the server and database.
-app.use("/api", (req, res, next) => {
-  if (req.method === "GET") res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=60");
-  next();
-});
 app.use("/api/agents", agentRoutes);
 
-// Listing changes must be reflected immediately.
+// Listing detail stays uncached so a hide, restore or edit is visible immediately.
+// The public listing feed overrides this with a short CDN cache after confirming
+// the response is not personalized.
 app.use("/api/listings", (req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();

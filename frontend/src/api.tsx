@@ -64,6 +64,33 @@ async function get<T>(path: string): Promise<T> {
   return (await res.json()).data as T;
 }
 
+const LISTING_PAGE_SIZE = 50;
+const LISTING_PAGE_LIMIT = 200;
+
+// Follow backend page/limit until the public feed is complete, so search,
+// filters, nearby and compare still see every listing.
+export async function getAllListings(extra = "", signal?: AbortSignal): Promise<Listing[]> {
+  const listings: Listing[] = [];
+  for (let page = 1; page <= LISTING_PAGE_LIMIT; page++) {
+    const params = new URLSearchParams(extra.startsWith("?") ? extra.slice(1) : extra);
+    params.set("page", String(page));
+    params.set("limit", String(LISTING_PAGE_SIZE));
+    const res = await fetch(`/api/listings?${params}`, {
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(6000)])
+        : AbortSignal.timeout(6000),
+    });
+    if (!res.ok) throw new Error(`${res.status} /listings`);
+    const body = await res.json() as {
+      data: Listing[];
+      pagination?: { hasMore?: boolean };
+    };
+    listings.push(...body.data);
+    if (!body.pagination?.hasMore) break;
+  }
+  return listings;
+}
+
 type ListingResult =
   | { status: "loading" | "missing" | "error" }
   | { status: "ready"; listing: Listing; offline: boolean };
@@ -169,7 +196,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!active || inFlight) return;
       inFlight = true;
       try {
-        const [listings, townships] = await Promise.all([get<Listing[]>("/listings"), get<Township[]>("/townships")]);
+        const [listings, townships] = await Promise.all([getAllListings(), get<Township[]>("/townships")]);
         if (!active) return;
         clearRetry();
         offline = false;

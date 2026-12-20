@@ -13,6 +13,11 @@ import {
   createAdminListing,
   updateAdminListing,
 } from "../services/admin-listing.service";
+import {
+  paginatedBody,
+  paginationQuerySchema,
+  readPagination,
+} from "../utils/pagination";
 
 const router = Router();
 
@@ -46,7 +51,16 @@ router.get("/overview", requireAdmin, async (req, res) => {
     prisma.listing.count({ where: { deletedAt: null } }),
     prisma.user.findMany({
       where: { agentPhone: { not: null } },
-      select: { id: true, name: true, email: true, agentPhone: true, agentApproved: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        agentPhone: true,
+        agentPhoto: true,
+        agentApproved: true,
+        previousAgentPhone: true,
+        previousAgentPhoto: true,
+      },
       orderBy: [{ agentApproved: "asc" }, { createdAt: "desc" }],
     }),
     prisma.report.findMany({
@@ -73,10 +87,39 @@ router.get("/overview", requireAdmin, async (req, res) => {
 
 router.post("/agents/:id", requireAdmin, async (req, res) => {
   const id = z.coerce.number().int().positive().max(2147483647).parse(req.params.id);
-  const { approved } = z.object({ approved: z.boolean() }).parse(req.body);
+  const { approved, revert } = z.object({
+    approved: z.boolean(),
+    revert: z.boolean().optional(),
+  }).parse(req.body);
+
+  // Rejecting a phone or photo update puts the last approved profile back.
+  if (!approved && revert) {
+    const agent = await prisma.user.findFirst({
+      where: { id, agentPhone: { not: null } },
+      select: { previousAgentPhone: true, previousAgentPhoto: true },
+    });
+    if (!agent) return void res.status(404).json({ success: false });
+    if (agent.previousAgentPhone !== null || agent.previousAgentPhoto !== null) {
+      await prisma.user.update({
+        where: { id },
+        data: {
+          ...(agent.previousAgentPhone !== null ? { agentPhone: agent.previousAgentPhone } : {}),
+          agentPhoto: agent.previousAgentPhoto,
+          agentApproved: true,
+          previousAgentPhone: null,
+          previousAgentPhoto: null,
+        },
+      });
+      return void res.status(200).json({ success: true });
+    }
+  }
+
   const { count } = await prisma.user.updateMany({
     where: { id, agentPhone: { not: null } },
-    data: { agentApproved: approved },
+    data: {
+      agentApproved: approved,
+      ...(approved ? { previousAgentPhone: null, previousAgentPhoto: null } : {}),
+    },
   });
   res.status(count ? 200 : 404).json({ success: count > 0 });
 });
@@ -87,13 +130,14 @@ router.post("/reports/:id/resolve", requireAdmin, async (req, res) => {
   res.status(count ? 200 : 404).json({ success: count > 0, data: null });
 });
 
-router.get("/listings", requireAdmin, async (_req, res) => {
-  const listings = await getAdminListings();
-
-  res.status(200).json({
-    success: true,
-    data: listings,
+router.get("/listings", requireAdmin, async (req, res) => {
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
+  const listings = await getAdminListings({
+    skip: pagination.skip,
+    take: pagination.take,
   });
+
+  res.status(200).json(paginatedBody(listings, pagination));
 });
 
 router.post("/listings", requireAdmin, async (req, res) => {
@@ -132,13 +176,16 @@ router.patch("/listings/:id", requireAdmin, async (req, res) => {
 });
 
 router.get("/listings/deleted", requireAdmin, async (req, res) => {
+  const pagination = readPagination(paginationQuerySchema.parse(req.query));
   const listings = await prisma.listing.findMany({
     where: { deletedAt: { not: null } },
     include: { township: true, photos: true },
     orderBy: { deletedAt: "desc" },
+    skip: pagination.skip,
+    take: pagination.take,
   });
 
-  res.status(200).json({ success: true, data: listings });
+  res.status(200).json(paginatedBody(listings, pagination));
 });
 
 router.delete("/listings/:id", requireAdmin, async (req, res) => {

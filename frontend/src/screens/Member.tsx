@@ -35,10 +35,17 @@ function TrustedAgents() {
   const { user } = useAuth();
   const [agents, setAgents] = useState<Agent[] | null>(null);
   useEffect(() => {
-    fetch("/api/agents")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((j) => setAgents(j.data))
-      .catch(() => setAgents([]));
+    (async () => {
+      const agents: Agent[] = [];
+      for (let page = 1; page <= 200; page++) {
+        const response = await fetch(`/api/agents?page=${page}&limit=50`);
+        if (!response.ok) throw new Error("agents");
+        const body = await response.json() as { data: Agent[]; pagination?: { hasMore?: boolean } };
+        agents.push(...body.data);
+        if (!body.pagination?.hasMore) break;
+      }
+      setAgents(agents);
+    })().catch(() => setAgents([]));
   }, []);
   return (
     <>
@@ -74,6 +81,7 @@ export function HomePage() {
   return (
     <Screen title="Shar Mal">
       {user?.agent === "PENDING" && <p className="notice" role="status">{t("Your agent account is waiting for approval.")}</p>}
+      {user?.agent === "PENDING_REAPPROVAL" && <p className="notice" role="status">{t("Your phone number or profile photo is waiting for administrator review. Renters cannot see your agent profile until that review is finished.")}</p>}
 
       <section className="land-hero">
         <div className="land-text">

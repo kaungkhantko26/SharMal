@@ -4,6 +4,8 @@ export const listingFilterSchema = z
   .object({
     township: z.string().trim().min(1).optional(),
     ward: z.string().trim().min(1).optional(),
+    page: z.coerce.number().int().positive().max(10000).optional(),
+    limit: z.coerce.number().int().positive().max(50).optional(),
 
     minRent: z.coerce
       .number()

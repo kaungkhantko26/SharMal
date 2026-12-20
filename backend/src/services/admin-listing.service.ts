@@ -9,11 +9,12 @@ const include = {
   photos: true,
 } as const;
 
-export async function getAdminListings() {
+export async function getAdminListings(pagination?: { skip: number; take: number }) {
   return prisma.listing.findMany({
     where: { deletedAt: null },
     include,
     orderBy: { createdAt: "desc" },
+    ...(pagination ?? {}),
   });
 }
 

@@ -75,6 +75,9 @@ model Listing {
   @@index([monthlyRent])
   @@index([propertyType])
   @@index([deletedAt])
+  @@index([createdAt, id])
+  @@index([status])
+  @@index([isSample])
 }
 
 model Photo {
@@ -83,6 +86,8 @@ model Photo {
   publicId    String?
   listingId   Int
   listing     Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
 }
 
 model User {
@@ -99,11 +104,16 @@ model User {
   agentAbout    String?
   // A small JPEG as a data URL. The website shrinks it before upload.
   agentPhoto    String?
+  // Last approved phone and photo. Set only while a phone or photo change waits for review.
+  previousAgentPhone String?
+  previousAgentPhoto String?
   profilePhoto  String?
   createdAt    DateTime  @default(now())
   sessions     Session[]
   passwordResetTokens PasswordResetToken[]
   roommatePost RoommatePost?
+
+  @@index([agentApproved])
 }
 
 model Session {
@@ -160,6 +170,8 @@ model RoommatePost {
   phone        String
   phoneConsent Boolean  @default(false)
   createdAt    DateTime @default(now())
+
+  @@index([createdAt])
 }
 
 // A visitor flagging a wrong or misleading listing. Admins resolve them.
@@ -172,4 +184,7 @@ model Report {
   ip         String?
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
+
+  @@index([resolvedAt])
+  @@index([ip, createdAt])
 }
